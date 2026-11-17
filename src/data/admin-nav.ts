@@ -28,6 +28,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     label: "Studio",
     items: [
       { href: "/admin/summit", label: "Summit", hint: "Karnataka pavilion film" },
+      { href: "/admin/cast-of-yail", label: "The Cast", hint: "Bangalore sitcom" },
       { href: "/admin/team", label: "Team", hint: "People & portraits" },
       { href: "/admin/services", label: "Pricing", hint: "Packages" },
       { href: "/admin/events", label: "Events", hint: "Meetups & shows" },
@@ -93,6 +94,12 @@ export const ADMIN_QUICK_ACTIONS: {
     label: "Team",
     kicker: "07",
     blurb: "Profiles for the public team page.",
+  },
+  {
+    href: "/admin/cast-of-yail",
+    label: "The Cast",
+    kicker: "08",
+    blurb: "Sitcom episodes, spec ads, and the cast.",
   },
 ];
 

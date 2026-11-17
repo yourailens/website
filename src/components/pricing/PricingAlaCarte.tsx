@@ -22,8 +22,8 @@ const SEC_STEP = 5;
 type Quality = "480p" | "720p" | "1080p";
 
 const QUALITIES: { id: Quality; label: string; ratePerMin: number; note: string }[] = [
-  { id: "480p", label: "480p", ratePerMin: 5_000, note: "₹5k / min" },
-  { id: "720p", label: "720p", ratePerMin: 10_000, note: "₹10k / min" },
+  { id: "480p", label: "480p", ratePerMin: 7_500, note: "₹7.5k / min" },
+  { id: "720p", label: "720p", ratePerMin: 13_000, note: "₹13k / min" },
   { id: "1080p", label: "1080p", ratePerMin: 20_000, note: "₹20k / min" },
 ];
 
@@ -35,7 +35,7 @@ const HOURS_MAX = 168;
 const HOURS_STANDARD = 48;
 
 function pricePerVideo(seconds: number, quality: Quality) {
-  const rate = QUALITIES.find((q) => q.id === quality)?.ratePerMin ?? 10_000;
+  const rate = QUALITIES.find((q) => q.id === quality)?.ratePerMin ?? 13_000;
   return Math.round(rate * (seconds / 60));
 }
 

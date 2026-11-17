@@ -10,6 +10,25 @@ export const HOME_SCENES = [
 
 export function SceneRail() {
   const [active, setActive] = useState("lens");
+  const [overFilm, setOverFilm] = useState(true);
+
+  useEffect(() => {
+    const update = () => {
+      const film = document.getElementById("identity-film");
+      if (!film) {
+        setOverFilm(false);
+        return;
+      }
+      setOverFilm(film.getBoundingClientRect().bottom > 72);
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, []);
 
   useEffect(() => {
     const nodes = HOME_SCENES.map((scene) => document.getElementById(scene.id)).filter(Boolean) as HTMLElement[];
@@ -30,7 +49,7 @@ export function SceneRail() {
   return (
     <nav
       aria-label="Scenes"
-      className="pointer-events-none fixed left-0 top-1/2 z-40 hidden -translate-y-1/2 pl-5 xl:block"
+      className={`pointer-events-none fixed left-0 top-1/2 z-40 -translate-y-1/2 pl-5 ${overFilm ? "hidden" : "hidden xl:block"}`}
     >
       <p className="pointer-events-none mb-4 font-mono text-[8px] tracking-[0.35em] text-white/25">SCENES</p>
       <ul className="pointer-events-auto space-y-1.5">

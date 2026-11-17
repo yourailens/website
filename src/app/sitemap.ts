@@ -5,6 +5,7 @@ import { loadPublicServices } from "@/lib/services/load";
 import { getPublishedTeamMembers } from "@/lib/team/load";
 import { getPublishedVaultAvatars, getPublishedVaultEntries } from "@/lib/yail-vault/load";
 import { HOME_WATCH_TITLES } from "@/data/home-watch";
+import { getCastOfYail, publishedCast } from "@/lib/cast-of-yail/load";
 
 function siteOrigin(): string {
   return (process.env.PUBLIC_SITE_URL?.trim() || "https://yourailens.studio").replace(/\/+$/, "");
@@ -21,6 +22,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/ai-verse`, lastModified: new Date() },
     { url: `${base}/ai-filmmaking`, lastModified: new Date() },
     { url: `${base}/ai-ads`, lastModified: new Date() },
+    { url: `${base}/the-cast-of-yail`, lastModified: new Date() },
+    { url: `${base}/the-cast-of-yail/episodes`, lastModified: new Date() },
+    { url: `${base}/the-cast-of-yail/cast`, lastModified: new Date() },
     { url: `${base}/team`, lastModified: new Date() },
     { url: `${base}/events`, lastModified: new Date() },
     { url: `${base}/events/ai-creator-workshop`, lastModified: new Date() },
@@ -77,6 +81,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: new Date(avatar.updated_at),
     }));
 
+    const cast = publishedCast(await getCastOfYail());
+    const episodeUrls: MetadataRoute.Sitemap = cast.episodes
+      .filter((episode) => episode.slug)
+      .map((episode) => ({
+        url: `${base}/the-cast-of-yail/episodes/${encodeURIComponent(episode.slug)}`,
+        lastModified: new Date(),
+      }));
+
     return [
       ...staticUrls,
       ...packageUrls,
@@ -85,6 +97,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...teamUrls,
       ...vaultUrls,
       ...vaultAvatarUrls,
+      ...episodeUrls,
     ];
   } catch {
     return staticUrls;

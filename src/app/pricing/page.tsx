@@ -10,7 +10,7 @@ function siteUrl() {
 
 const TITLE = "Pricing | YourAILens Studios";
 const DESCRIPTION =
-  "A la carte from ₹5,000 a minute by quality. Packages at 480p, 720p, or 1080p: weekly from ₹21,250 for 5 films, monthly from ₹80,000, 3 months from ₹2,25,000. Sound, music, and commercial license included.";
+  "A la carte from ₹7,500 a minute by quality. Packages at 480p, 720p, or 1080p: weekly from ₹35,625 for 5 films, monthly from ₹1,35,000, 3 months from ₹3,82,500. Sound, music, and commercial license included.";
 
 export async function generateMetadata(): Promise<Metadata> {
   const services = await loadPublicServices();

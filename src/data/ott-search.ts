@@ -8,7 +8,7 @@ export type OttSearchHit = {
   subtitle?: string;
 };
 
-export const OTT_SEARCH_HINTS = ["vault", "ads", "films", "community", "events", "team"];
+export const OTT_SEARCH_HINTS = ["vault", "ads", "films", "cast", "community", "events", "team"];
 
 export const OTT_SEARCH_CHIPS: { label: string; query: string }[] = [
   { label: "Vault", query: "vault" },
@@ -45,6 +45,13 @@ export const OTT_SEARCH_CATALOG: OttSearchHit[] = [
     kind: "Channel",
     image: "/images/img2.jpeg",
     subtitle: "Longer stories, returning characters",
+  },
+  {
+    href: "/the-cast-of-yail",
+    title: "The Cast of YAIL",
+    kind: "Channel",
+    image: "/images/COYAIL.png",
+    subtitle: "An AI sitcom set in Bangalore",
   },
   {
     href: "/ai-verse",

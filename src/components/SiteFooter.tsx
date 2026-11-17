@@ -12,6 +12,7 @@ function hideFooter(pathname: string | null) {
   if (pathname.startsWith("/admin")) return true;
   if (pathname.startsWith("/planner")) return true;
   if (pathname === "/vault" || pathname.startsWith("/vault/")) return true;
+  if (pathname === "/the-cast-of-yail" || pathname.startsWith("/the-cast-of-yail/")) return true;
   if (pathname === "/contact") return true;
   if (!pathname.startsWith("/pricing/")) return false;
   if (pathname === "/pricing/estimator") return false;
@@ -54,16 +55,13 @@ export default function SiteFooter() {
             <span className={`ml-2 text-xs font-normal ${ott ? "text-white/55" : "text-slate-700"}`}>Studios</span>
           </Link>
 
-          <div className="grid w-full min-w-0 max-w-6xl grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 sm:gap-x-8 lg:grid-cols-4 lg:gap-x-8">
+          <div className="grid w-full min-w-0 max-w-6xl grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 sm:gap-x-8 lg:grid-cols-5 lg:gap-x-8">
             <FooterColumn title="Company" dark={ott}>
               <Link href="/about" className={linkClass}>
                 About
               </Link>
               <Link href="/team" className={linkClass}>
                 {NAV_LABELS.team}
-              </Link>
-              <Link href="/pricing" className={linkClass}>
-                Pricing
               </Link>
               <Link href="/contact" className={linkClass}>
                 Contact

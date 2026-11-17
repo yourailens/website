@@ -320,7 +320,7 @@ export default function OttChannelDesk({
                     <span className="pointer-events-none absolute right-3 top-3 z-20 h-6 w-6 border-r border-t border-white/50" aria-hidden />
                     <span className="pointer-events-none absolute bottom-3 left-3 z-20 h-6 w-6 border-b border-l border-white/50" aria-hidden />
                     <span className="pointer-events-none absolute bottom-3 right-3 z-20 h-6 w-6 border-b border-r border-white/50" aria-hidden />
-                    <span className="pointer-events-none absolute -right-1 top-1/2 z-10 hidden -translate-y-1/2 font-heading text-[clamp(5rem,14vw,9rem)] leading-none text-white/[0.07] sm:block" aria-hidden>
+                    <span className="pointer-events-none absolute bottom-3 left-3 z-10 font-heading text-[clamp(2.75rem,7vw,5rem)] leading-none text-white/25" aria-hidden>
                       {takeNo}
                     </span>
                   </>
@@ -429,7 +429,7 @@ export default function OttChannelDesk({
                           }`}
                         >
                           <CutThumb cut={cut} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
-                          <span className="pointer-events-none absolute left-2 top-2 font-heading text-lg leading-none text-white/90">{n}</span>
+                          <span className="pointer-events-none absolute bottom-2 left-2 font-heading text-lg leading-none text-white/90">{n}</span>
                           {on ? (
                             <span className="pointer-events-none absolute right-2 top-2 font-mono text-[10px] tracking-[0.2em] text-blue-300">NOW</span>
                           ) : null}

@@ -4,7 +4,6 @@ import type { Ref } from "react";
 import { DeferredVideo } from "@/components/media/DeferredVideo";
 
 type HomeBelowHeroProps = {
-  label: string;
   title: string;
   src?: string | null;
   poster?: string | null;
@@ -16,7 +15,6 @@ type HomeBelowHeroProps = {
 };
 
 export default function HomeBelowHero({
-  label,
   title,
   src,
   poster,
@@ -32,17 +30,10 @@ export default function HomeBelowHero({
 
   return (
     <section
-      aria-label={label}
+      aria-label={title}
       onClick={onSurfaceClick}
       className={`relative aspect-video w-full bg-black md:aspect-auto md:h-[100svh] md:min-h-[560px] ${onSurfaceClick ? "cursor-pointer" : ""}`}
     >
-      <p
-        className={`pointer-events-none absolute left-5 z-10 font-mono text-[10px] tracking-[0.32em] text-white/70 md:left-8 ${
-          onSurfaceClick ? "top-[calc(var(--nav-h,4.5rem)+4.75rem)]" : "top-6 md:top-8"
-        }`}
-      >
-        {label}
-      </p>
       {youtubeSrc ? (
         <iframe
           ref={frameRef}

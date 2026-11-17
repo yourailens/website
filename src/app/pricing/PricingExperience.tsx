@@ -7,15 +7,15 @@ import PricingAlaCarte from "@/components/pricing/PricingAlaCarte";
 import PricingAiMenu from "@/components/pricing/PricingAiMenu";
 
 /**
- * A la carte (1 min): 480p ₹5k · 720p ₹10k · 1080p ₹20k.
- * Packages: same film counts at each quality, 15 / 20 / 25% below that minute rate.
+ * A la carte (1 min): 480p ₹7.5k · 720p ₹13k · 1080p ₹20k.
+ * Packages: same film counts at each quality, 5 / 10 / 15% below that minute rate.
  * Weekly 5 · Monthly 20 · 3 months 60 · all 1 min each.
  */
 type Quality = "480p" | "720p" | "1080p";
 
 const QUALITIES: { id: Quality; label: string; rate: number; note: string }[] = [
-  { id: "480p", label: "480p", rate: 5_000, note: "₹5k / min" },
-  { id: "720p", label: "720p", rate: 10_000, note: "₹10k / min" },
+  { id: "480p", label: "480p", rate: 7_500, note: "₹7.5k / min" },
+  { id: "720p", label: "720p", rate: 13_000, note: "₹13k / min" },
   { id: "1080p", label: "1080p", rate: 20_000, note: "₹20k / min" },
 ];
 
@@ -26,8 +26,8 @@ const PLAN_META = [
     name: "Weekly",
     cadence: "per week",
     films: 5,
-    cutPct: 0.15,
-    cutLabel: "15 percent",
+    cutPct: 0.05,
+    cutLabel: "5 percent",
     featured: false,
     weeks: 1,
   },
@@ -37,8 +37,8 @@ const PLAN_META = [
     name: "Monthly",
     cadence: "per month",
     films: 20,
-    cutPct: 0.2,
-    cutLabel: "20 percent",
+    cutPct: 0.1,
+    cutLabel: "10 percent",
     featured: true,
     weeks: 4,
   },
@@ -48,8 +48,8 @@ const PLAN_META = [
     name: "3 months",
     cadence: "per 3 months",
     films: 60,
-    cutPct: 0.25,
-    cutLabel: "25 percent",
+    cutPct: 0.15,
+    cutLabel: "15 percent",
     featured: false,
     weeks: 12,
   },
@@ -74,7 +74,7 @@ function moneyShort(amount: number) {
 }
 
 function buildPlans(quality: Quality) {
-  const rate = QUALITIES.find((q) => q.id === quality)?.rate ?? 10_000;
+  const rate = QUALITIES.find((q) => q.id === quality)?.rate ?? 13_000;
   const weekly = PLAN_META[0];
   const monthly = PLAN_META[1];
 
@@ -92,19 +92,19 @@ function buildPlans(quality: Quality) {
     let blurb = "";
 
     if (meta.id === "weekly") {
-      blurb = `The base unit. One week. Five films at ${quality}. Fifteen percent below a la carte.`;
+      blurb = `The base unit. One week. Five films at ${quality}. Five percent below a la carte.`;
     } else if (meta.id === "monthly") {
       effective = `${money(Math.round(fare / 4))} / week`;
       const billedWeekly = weeklyFare * 4;
       save = `Save ${money(billedWeekly - fare)}`;
       list = `${money(billedWeekly)} if billed weekly`;
-      blurb = `Four weeks locked. Twenty percent below a la carte.`;
+      blurb = `Four weeks locked. Ten percent below a la carte.`;
     } else {
       effective = `${money(Math.round(fare / 3))} / month`;
       const billedMonthly = monthlyFare * 3;
       save = `Save ${money(billedMonthly - fare)}`;
       list = `${money(billedMonthly)} if billed monthly`;
-      blurb = `Twelve weeks. Twenty five percent below a la carte.`;
+      blurb = `Twelve weeks. Fifteen percent below a la carte.`;
     }
 
     return {
@@ -135,7 +135,7 @@ const WEEKLY_TAKES = Array.from({ length: 5 }, (_, i) => String(i + 1).padStart(
 export default function PricingExperience() {
   const [quality, setQuality] = useState<Quality>("720p");
   const plans = useMemo(() => buildPlans(quality), [quality]);
-  const rate = QUALITIES.find((q) => q.id === quality)?.rate ?? 10_000;
+  const rate = QUALITIES.find((q) => q.id === quality)?.rate ?? 13_000;
   const weekly = plans[0];
 
   return (
@@ -155,7 +155,7 @@ export default function PricingExperience() {
         <p className="font-mono text-[10px] tracking-[0.32em] text-blue-400">CHANNEL · FARE</p>
         <h1 className="mt-3 font-heading text-[clamp(3rem,9vw,6.5rem)] leading-none tracking-tight">Pricing</h1>
         <p className="mt-5 max-w-2xl text-base font-light text-white/65 sm:text-lg">
-          A la carte is ₹5k, ₹10k, or ₹20k a minute by quality. Pick a resolution, then lock a weekly, monthly, or 3 month package below that rate.
+          A la carte is ₹7.5k, ₹13k, or ₹20k a minute by quality. Pick a resolution, then lock a weekly, monthly, or 3 month package below that rate.
         </p>
       </section>
 
@@ -230,7 +230,7 @@ export default function PricingExperience() {
             >
               {plan.featured ? (
                 <p className="absolute right-5 top-5 font-mono text-[10px] tracking-[0.2em] text-blue-400 sm:right-8 sm:top-8">
-                  20% BELOW A LA CARTE
+                  10% BELOW A LA CARTE
                 </p>
               ) : null}
 
@@ -299,7 +299,7 @@ export default function PricingExperience() {
                   {plan.list}
                 </p>
               ) : (
-                <p className="mt-5 text-[12px] font-light text-white/40">Entry fare. Fifteen percent below a la carte.</p>
+                <p className="mt-5 text-[12px] font-light text-white/40">Entry fare. Five percent below a la carte.</p>
               )}
 
               <ul className="mt-6 space-y-2 text-sm font-light text-white/65">

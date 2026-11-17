@@ -87,6 +87,43 @@ function DesktopNavTextLink({
   );
 }
 
+function NavHex({ size = 9 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 12 14" aria-hidden className="shrink-0">
+      <polygon
+        points="6,0.7 11.2,3.7 11.2,10.3 6,13.3 0.8,10.3 0.8,3.7"
+        fill="#38bdf8"
+        style={{ filter: "drop-shadow(0 0 3px rgba(56,189,248,0.95))" }}
+      />
+    </svg>
+  );
+}
+
+function DesktopAccentLink({
+  href,
+  label,
+  active,
+}: {
+  href: string;
+  label: string;
+  active: boolean;
+}) {
+  return (
+    <Link href={href} prefetch className="group relative inline-flex items-center gap-2 whitespace-nowrap py-2">
+      <NavHex />
+      <span className="bg-gradient-to-r from-white via-sky-200 to-blue-400 bg-clip-text text-[14.5px] font-medium tracking-[-0.015em] text-transparent">
+        {label}
+      </span>
+      <span
+        aria-hidden
+        className={`absolute bottom-0 left-0 h-[2px] w-full origin-left bg-sky-400 transition-transform duration-200 ${
+          active ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
+        }`}
+      />
+    </Link>
+  );
+}
+
 function DesktopContactCta() {
   const ott = useContext(OttNavContext);
   return (
@@ -127,6 +164,43 @@ function DesktopContactCtaInner({ ott = false }: { ott?: boolean }) {
 }
 
 
+
+function MobileAccentLink({
+  href,
+  label,
+  pathname,
+  onSamePathClose,
+}: {
+  href: string;
+  label: string;
+  pathname: string;
+  onSamePathClose: () => void;
+}) {
+  const active = pathname === href || pathname.startsWith(`${href}/`);
+  return (
+    <Link
+      href={href}
+      prefetch
+      onClick={() => {
+        if (pathname === href) onSamePathClose();
+      }}
+      className="group relative block border-b border-white/10 py-4"
+    >
+      <span className="relative z-[2] flex items-center gap-3">
+        <NavHex size={13} />
+        <span className="bg-gradient-to-r from-white via-sky-200 to-blue-400 bg-clip-text font-heading text-[1.65rem] uppercase tracking-[0.08em] text-transparent">
+          {label}
+        </span>
+      </span>
+      <span
+        aria-hidden
+        className={`absolute bottom-0 left-0 h-[2px] w-full origin-left bg-sky-400 transition-transform duration-200 ${
+          active ? "scale-x-100" : "scale-x-0"
+        }`}
+      />
+    </Link>
+  );
+}
 
 function MobileNavLink({
   href,
@@ -294,7 +368,10 @@ function isExploreNavActive(pathname: string) {
     pathname.startsWith("/images") ||
     pathname.startsWith("/films") ||
     pathname.startsWith("/instagram") ||
-    pathname.startsWith("/youtube")
+    pathname.startsWith("/youtube") ||
+    pathname.startsWith("/ai-verse") ||
+    pathname.startsWith("/world-of-ai") ||
+    pathname.startsWith("/pricing")
   );
 }
 
@@ -308,10 +385,6 @@ function isFilmsChannelActive(pathname: string) {
 
 function isCommunityNavActive(pathname: string) {
   return pathname.startsWith("/ai-verse") || pathname.startsWith("/world-of-ai");
-}
-
-function isPricingNavActive(pathname: string) {
-  return pathname.startsWith("/pricing");
 }
 
 function isVaultNavActive(pathname: string) {
@@ -458,7 +531,7 @@ function DesktopWorldOfAiMegaPanel({ onLinkClick }: { onLinkClick: () => void })
 function DesktopExploreMegaPanel({ onLinkClick }: { onLinkClick: () => void }) {
   return (
     <MegaPanelShell>
-      <div className="grid gap-6 sm:grid-cols-2">
+      <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
         {BROWSE_SECTIONS.map((section) => (
           <nav key={section.id} aria-label={section.label}>
             <p className="mb-2 font-mono text-[9px] uppercase tracking-[0.26em] text-blue-400/80">
@@ -651,7 +724,8 @@ export default function Navbar() {
                 <div className="hidden min-w-0 flex-1 items-center gap-5 lg:flex">
                   <DesktopNavTextLink href="/ai-ads" label="Ads" active={isAdsNavActive(pathname)} />
                   <DesktopNavTextLink href="/ai-filmmaking" label="Films" active={isFilmsChannelActive(pathname)} />
-                  <DesktopNavTextLink href="/ai-verse" label="Community" active={isCommunityNavActive(pathname)} />
+                  <DesktopAccentLink href="/yailians" label="YAILIANS" active={pathname.startsWith("/yailians")} />
+                  <DesktopAccentLink href="/the-cast-of-yail" label="Sitcom" active={pathname.startsWith("/the-cast-of-yail")} />
                   <div key="nav-explore" ref={exploreMega.triggerRef} className="relative">
                     <DesktopMegaMenuTrigger
                       menuId="explore"
@@ -662,7 +736,6 @@ export default function Navbar() {
                       active={isExploreNavActive(pathname)}
                     />
                   </div>
-                  <DesktopNavTextLink href="/pricing" label="Pricing" active={isPricingNavActive(pathname)} />
                 </div>
               ) : (
               <div className="hidden flex-1 items-center justify-center lg:flex">
@@ -677,11 +750,6 @@ export default function Navbar() {
                     active={isCommunityNavActive(pathname) || isAdsNavActive(pathname) || isFilmsChannelActive(pathname)}
                   />
                 </div>
-                <DesktopNavTextLink
-                  href="/pricing"
-                  label={NAV_LABELS.pricing}
-                  active={isPricingNavActive(pathname)}
-                />
                 <div key="nav-explore" ref={exploreMega.triggerRef} className="relative">
                   <DesktopMegaMenuTrigger
                     menuId="explore"
@@ -822,7 +890,8 @@ export default function Navbar() {
                 <p className="mb-2 mt-6 font-mono text-[10px] uppercase tracking-[0.32em] text-blue-400/70">Channels</p>
                 <MobileNavLink href="/ai-ads" label="Ads" pathname={pathname} onSamePathClose={closeIfSamePath} />
                 <MobileNavLink href="/ai-filmmaking" label="Films" pathname={pathname} onSamePathClose={closeIfSamePath} />
-                <MobileNavLink href="/ai-verse" label="Community" pathname={pathname} onSamePathClose={closeIfSamePath} />
+                <MobileAccentLink href="/yailians" label="YAILIANS" pathname={pathname} onSamePathClose={closeIfSamePath} />
+                <MobileAccentLink href="/the-cast-of-yail" label="Sitcom" pathname={pathname} onSamePathClose={closeIfSamePath} />
 
                 <div className="mt-6">
                   <button
@@ -882,7 +951,6 @@ export default function Navbar() {
                     ))}
                   </div>
                 </div>
-                <MobileNavLink href="/pricing" label="Pricing" pathname={pathname} onSamePathClose={closeIfSamePath} />
       </nav>
 
               <div className="mt-10 flex flex-col gap-4">

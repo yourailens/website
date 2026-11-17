@@ -48,6 +48,12 @@ export const BROWSE_SECTIONS = [
         image: "/images/img2.jpeg",
       },
       {
+        href: "/the-cast-of-yail",
+        label: "The Cast of YAIL",
+        description: "An AI sitcom set in Bangalore.",
+        image: "/images/COYAIL.png",
+      },
+      {
         href: "/ai-ads",
         label: "AI Ads",
         description: "Product commercials and launch films that feel shot.",
@@ -82,6 +88,24 @@ export const BROWSE_SECTIONS = [
         label: "YouTube",
         description: "Long-form films and breakdowns.",
         image: "/images/img3.jpeg",
+      },
+    ],
+  },
+  {
+    id: "studio" as const,
+    label: "Studio",
+    items: [
+      {
+        href: "/ai-verse",
+        label: "Community",
+        description: "The AI creators community.",
+        image: "/images/img3.jpeg",
+      },
+      {
+        href: "/pricing",
+        label: "Pricing",
+        description: "Packages and minute rates.",
+        image: "/images/img1.jpeg",
       },
     ],
   },

@@ -6,7 +6,6 @@ import HomeBelowHero from "@/components/home/HomeBelowHero";
 import HomeHero from "@/components/home/HomeHero";
 
 export type SoundHeroLead = {
-  label: string;
   title: string;
   src: string | null;
   poster: string | null;
@@ -46,7 +45,6 @@ export default function HomeSoundHero({ lead }: { lead: SoundHeroLead | null }) 
       <HeroSoundBanner muted={muted} onToggle={toggle} />
       {lead ? (
         <HomeBelowHero
-          label={lead.label}
           title={lead.title}
           src={lead.src}
           poster={lead.poster}
