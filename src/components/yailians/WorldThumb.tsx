@@ -20,6 +20,7 @@ export default function WorldThumb({
   alt: string;
 }) {
   const [ratio, setRatio] = useState<number | null>(null);
+  const posterSrc = poster?.trim() || null;
 
   function prime(node: HTMLVideoElement | null) {
     if (!node || node.dataset.primed === "1") return;
@@ -61,22 +62,41 @@ export default function WorldThumb({
 
   return (
     <span className="relative block bg-black">
-      <video
-        src={src}
-        muted
-        playsInline
-        preload="auto"
-        controls={false}
-        controlsList="nodownload noplaybackrate noremoteplayback"
-        disablePictureInPicture
-        disableRemotePlayback
-        draggable={false}
-        aria-label={alt}
-        ref={prime}
-        className="pointer-events-none block w-full bg-black object-cover"
-        style={{ aspectRatio: ratio ? String(ratio) : "16 / 9" }}
-        onContextMenu={(event) => event.preventDefault()}
-      />
+      {posterSrc ? (
+        // A poster exists: show it rather than downloading the video for one frame.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={posterSrc}
+          loading="lazy"
+          decoding="async"
+          alt={alt}
+          draggable={false}
+          className="pointer-events-none block w-full bg-black object-cover"
+          style={{ aspectRatio: ratio ? String(ratio) : "16 / 9" }}
+          onLoad={(event) => {
+            const node = event.currentTarget;
+            if (node.naturalWidth > 0 && node.naturalHeight > 0) setRatio(node.naturalWidth / node.naturalHeight);
+          }}
+          onContextMenu={(event) => event.preventDefault()}
+        />
+      ) : (
+        <video
+          src={src}
+          muted
+          playsInline
+          preload="metadata"
+          controls={false}
+          controlsList="nodownload noplaybackrate noremoteplayback"
+          disablePictureInPicture
+          disableRemotePlayback
+          draggable={false}
+          aria-label={alt}
+          ref={prime}
+          className="pointer-events-none block w-full bg-black object-cover"
+          style={{ aspectRatio: ratio ? String(ratio) : "16 / 9" }}
+          onContextMenu={(event) => event.preventDefault()}
+        />
+      )}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/images/logo_yail.png"

@@ -12,7 +12,7 @@ export default function VideoStill({ src, className }: { src: string; className?
       src={frameSrc(src)}
       muted
       playsInline
-      preload="auto"
+      preload="metadata"
       tabIndex={-1}
       aria-hidden
       className={className}

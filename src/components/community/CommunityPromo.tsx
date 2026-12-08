@@ -201,7 +201,7 @@ function JumboFilm({
             muted
             playsInline
             loop
-            preload="auto"
+            preload="metadata"
             controls={false}
             controlsList="nodownload noplaybackrate noremoteplayback"
             disablePictureInPicture

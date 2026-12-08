@@ -1,0 +1,27 @@
+---
+description: Web-ready video rules for anything added to or played from public/videos
+globs: public/videos/**,src/**/*.tsx
+alwaysApply: false
+---
+
+# Videos must be web-ready before they are committed
+
+Before committing a new or changed video, run `pnpm videos:check` (or `scripts/check-videos.sh <files>`).
+If it fails, run `pnpm videos:optimize` (`scripts/optimize-videos.sh`), which re-encodes `public/videos` in place.
+A pre-commit hook (`.githooks/pre-commit`) runs the same check on staged videos; don't bypass it with `--no-verify`.
+
+Web-ready means:
+- `.mp4`, H.264 video, AAC audio or none. Not `.mov`, not HEVC/H.265: Chrome and Firefox only play HEVC with hardware support.
+- `moov` index at the front (`-movflags +faststart`), or the browser must download the whole file before playing.
+- No side longer than 1920px; video bitrate at most ~6 Mbps. Short loops are usually 1–4 Mbps.
+- `.webm` (VP9/AV1 + Opus) only as an extra `<source>` before an `.mp4` fallback.
+
+When writing players:
+- Thumbnails and grid cards: show the poster image; don't load the video just to paint a frame.
+  If there is no poster, use `preload="metadata"`, never `"auto"`.
+- Below-the-fold autoplay: use `DeferredVideo` (`src/components/media/DeferredVideo.tsx`), not a bare `<video autoPlay preload="auto">`.
+- `preload="auto"` only for the one player the visitor is actively watching.
+
+Renaming or converting a file: update every reference in `src/`, and add a redirect in `next.config.ts`
+for the old path, because database records (homepage slots, vault, community) may still point to it.
+Admin uploads to S3 are not re-encoded by the app, so this hook does not cover them.

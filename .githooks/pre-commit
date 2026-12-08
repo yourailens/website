@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Block commits that add or change videos that are not web-ready (see scripts/check-videos.sh).
+mapfile -d '' videos < <(git diff --cached --name-only --diff-filter=AM -z -- \
+  '*.mp4' '*.MP4' '*.mov' '*.MOV' '*.m4v' '*.webm' '*.mkv' '*.avi')
+(( ${#videos[@]} )) || exit 0
+exec scripts/check-videos.sh "${videos[@]}"
