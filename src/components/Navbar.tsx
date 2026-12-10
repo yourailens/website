@@ -760,6 +760,7 @@ export default function Navbar() {
                     active={isExploreNavActive(pathname)}
                   />
                 </div>
+                <DesktopNavTextLink href="/careers" label="Careers" active={pathname.startsWith("/careers")} />
                 </div>
               </div>
               )}
@@ -777,6 +778,11 @@ export default function Navbar() {
             ) : null}
 
             <div className="ml-auto hidden shrink-0 items-center gap-2 lg:flex">
+                {ott ? (
+                  <span className="mr-4">
+                    <DesktopNavTextLink href="/careers" label="Careers" active={pathname.startsWith("/careers")} />
+                  </span>
+                ) : null}
                 {ott ? (
                   <button
                     type="button"
@@ -892,6 +898,7 @@ export default function Navbar() {
                 <MobileNavLink href="/ai-filmmaking" label="Films" pathname={pathname} onSamePathClose={closeIfSamePath} />
                 <MobileAccentLink href="/yailians" label="YAILIANS" pathname={pathname} onSamePathClose={closeIfSamePath} />
                 <MobileAccentLink href="/the-cast-of-yail" label="Sitcom" pathname={pathname} onSamePathClose={closeIfSamePath} />
+                <MobileNavLink href="/careers" label="Careers" pathname={pathname} onSamePathClose={closeIfSamePath} />
 
                 <div className="mt-6">
                   <button

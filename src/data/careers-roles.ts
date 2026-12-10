@@ -158,7 +158,7 @@ const SEEDS: Seed[] = [
     department: "Business / Commercial",
     focus: "Sales and client care",
     reports_to: "COO",
-    pay: "Up to INR 35,000 / month",
+    pay: "Up to INR 50,000 / month",
     summary: "Own the commercial relationship, clear briefs and dependable client communication.",
     about:
       "YAIL Studios makes AI-native films for brands. We are looking for a clear, organised communicator to guide clients from the first conversation through final delivery.",
