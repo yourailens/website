@@ -41,7 +41,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   if (error) return NextResponse.json({ error: missing(error.message) }, { status: 400 });
 
   if (kind === "progress") {
-    await db.from("planner_tasks").update({ status: "doing" }).eq("id", id).neq("status", "done");
+    await db.from("planner_tasks").update({ status: "doing" }).eq("id", id).neq("status", "done").neq("status", "on_hold");
   }
 
   revalidate(id);
@@ -75,7 +75,8 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       .from("planner_tasks")
       .update({ status: progress?.length ? "doing" : "open" })
       .eq("id", id)
-      .neq("status", "done");
+      .neq("status", "done")
+      .neq("status", "on_hold");
   }
 
   revalidate(id);

@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { PlannerMember, PlannerTask, PlannerTaskLog, PlannerTaskLogKind } from "@/data/planner";
+import { GiFeather, GiFlame, GiPauseButton, GiPlainCircle, GiPlayButton } from "react-icons/gi";
+import { PLANNER_TASK_PRIORITIES, plannerTaskPriorityLabel } from "@/data/planner";
 import { plannerTaskBoardLabel, plannerTaskBoardTone } from "@/data/planner";
 import PlannerConfirm from "@/components/planner/PlannerConfirm";
 import PlannerDate from "@/components/planner/PlannerDate";
@@ -48,7 +50,8 @@ export default function TaskEdit({
   startEditing: boolean;
 }) {
   const router = useRouter();
-  const canEdit = task.created_by === me.id;
+  const canEdit = task.created_by === me.id || me.is_ceo;
+  const canHold = me.is_ceo || task.assignee_id === me.id;
   const [editing, setEditing] = useState(startEditing && canEdit);
   const [busy, setBusy] = useState(false);
   const [askDelete, setAskDelete] = useState(false);
@@ -62,6 +65,7 @@ export default function TaskEdit({
     notes: task.notes ?? "",
     deadline: task.deadline ?? "",
     assignee_id: task.assignee_id,
+    priority: task.priority,
   });
 
   const people = useMemo(() => {
@@ -101,6 +105,25 @@ export default function TaskEdit({
       router.refresh();
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Save failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function hold() {
+    setBusy(true);
+    setErr("");
+    try {
+      const res = await fetch(`/api/planner/tasks/${task.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: task.status === "on_hold" ? "open" : "on_hold" }),
+      });
+      const j = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(j.error || "Could not update this");
+      router.refresh();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not update this");
     } finally {
       setBusy(false);
     }
@@ -243,6 +266,36 @@ export default function TaskEdit({
             })}
           </div>
 
+          <p className="mt-8 text-[12px] font-semibold uppercase tracking-[0.16em] text-white/40">Priority</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {PLANNER_TASK_PRIORITIES.map((priority) => {
+              const on = draft.priority === priority;
+              const Icon = priority === "high" ? GiFlame : priority === "medium" ? GiPlainCircle : GiFeather;
+              return (
+                <button
+                  key={priority}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setDraft({ ...draft, priority })}
+                  className={`inline-flex h-11 items-center gap-1.5 rounded-full border px-3.5 text-[14px] font-semibold ${
+                    on ? "border-transparent" : "border-white/20 bg-white/[0.04] text-white"
+                  }`}
+                  style={
+                    on
+                      ? {
+                          background: priority === "high" ? "#ff4d57" : priority === "medium" ? "#f0b429" : "#8b7cff",
+                          color: priority === "medium" ? "#1a1408" : "#fff",
+                        }
+                      : undefined
+                  }
+                >
+                  <Icon className="text-[18px]" />
+                  {plannerTaskPriorityLabel(priority)}
+                </button>
+              );
+            })}
+          </div>
+
           <p className="mt-8 text-[12px] font-semibold uppercase tracking-[0.16em] text-white/40">When</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {quick.map((q) => {
@@ -297,6 +350,19 @@ export default function TaskEdit({
               {who}
             </span>
             <span>{pretty(task.deadline)}</span>
+            {canHold ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void hold()}
+                className={`inline-flex h-11 items-center gap-1.5 rounded-full border px-3.5 text-[14px] font-semibold disabled:opacity-30 ${
+                  task.status === "on_hold" ? "border-transparent bg-[#f5c16c] text-[#1a1408]" : "border-[#f5c16c]/70 text-[#f5c16c]"
+                }`}
+              >
+                {task.status === "on_hold" ? <GiPlayButton className="text-[18px]" /> : <GiPauseButton className="text-[18px]" />}
+                {task.status === "on_hold" ? "Resume" : "Hold"}
+              </button>
+            ) : null}
             {canEdit ? (
               <button type="button" onClick={() => setEditing(true)} className="rounded-full border border-white/20 px-3.5 py-1.5 text-[13px] font-semibold text-white">
                 Edit

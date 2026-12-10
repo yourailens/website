@@ -371,7 +371,7 @@ function isExploreNavActive(pathname: string) {
     pathname.startsWith("/youtube") ||
     pathname.startsWith("/ai-verse") ||
     pathname.startsWith("/world-of-ai") ||
-    pathname.startsWith("/pricing")
+    pathname.startsWith("/contact")
   );
 }
 

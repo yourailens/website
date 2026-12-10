@@ -103,6 +103,10 @@ const nextConfig: NextConfig = {
       { source: "/lighting-presets/:path*", destination: "/", permanent: true },
       { source: "/color-grades", destination: "/", permanent: true },
       { source: "/color-grades/:path*", destination: "/", permanent: true },
+      { source: "/pricing", destination: "/contact", permanent: true },
+      { source: "/pricing/:path*", destination: "/contact", permanent: true },
+      { source: "/test-home", destination: "/", permanent: true },
+      { source: "/test-home/:path*", destination: "/", permanent: true },
     ];
   },
 };

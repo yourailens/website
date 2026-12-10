@@ -5,7 +5,8 @@ import { uploadObjectToS3 } from "@/lib/s3/client";
 import { safeObjectFilename } from "@/lib/s3/keys";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+/** Large episode videos can take a while when proxied through the server (fallback path). */
+export const maxDuration = 300;
 
 export async function POST(req: NextRequest) {
   const auth = await requireAdmin();
@@ -24,7 +25,28 @@ export async function POST(req: NextRequest) {
   try {
     const bytes = Buffer.from(await file.arrayBuffer());
     const { publicUrl } = await uploadObjectToS3(key, bytes, file.type || (isVideo ? "video/mp4" : "image/jpeg"));
-    return NextResponse.json({ url: publicUrl, media_type: isVideo ? "video" : "image" });
+
+    // Optional custom poster — same path as vault / ott-cuts (browser capture, no ffmpeg).
+    let poster_url: string | null = null;
+    const posterFile = fd.get("poster");
+    if (posterFile instanceof File && posterFile.size > 0 && posterFile.type.startsWith("image/")) {
+      const posterBytes = Buffer.from(await posterFile.arrayBuffer());
+      const posterExt = safeObjectFilename(posterFile.name.split(".").pop() || "jpg");
+      const poster = await uploadObjectToS3(
+        `cast-of-yail/posters/${Date.now()}-${posterExt}`,
+        posterBytes,
+        posterFile.type || "image/jpeg"
+      );
+      poster_url = poster.publicUrl;
+    } else if (!isVideo) {
+      poster_url = publicUrl;
+    }
+
+    return NextResponse.json({
+      url: publicUrl,
+      media_type: isVideo ? "video" : "image",
+      poster_url,
+    });
   } catch (err) {
     const { message, hint, httpStatus } = formatAwsLikeError(err);
     return NextResponse.json({ error: message, hint }, { status: httpStatus });

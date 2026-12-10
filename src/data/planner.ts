@@ -1,5 +1,8 @@
-export const PLANNER_TASK_STATUSES = ["open", "doing", "done", "blocked"] as const;
+export const PLANNER_TASK_STATUSES = ["open", "doing", "done", "blocked", "on_hold"] as const;
 export type PlannerTaskStatus = (typeof PLANNER_TASK_STATUSES)[number];
+
+export const PLANNER_TASK_PRIORITIES = ["high", "medium", "low"] as const;
+export type PlannerTaskPriority = (typeof PLANNER_TASK_PRIORITIES)[number];
 
 export const PLANNER_CONTACT_STATUSES = ["new", "contacted", "active", "won", "lost", "paused"] as const;
 export type PlannerContactStatus = (typeof PLANNER_CONTACT_STATUSES)[number];
@@ -50,6 +53,7 @@ export type PlannerTask = {
   notes: string | null;
   deadline: string | null;
   status: PlannerTaskStatus;
+  priority: PlannerTaskPriority;
   created_by: string;
   assignee_id: string;
   sort_order: number;
@@ -82,7 +86,7 @@ export type PlannerTaskLog = {
   creator?: PlannerMember | null;
 };
 
-export type PlannerTaskBoardTone = "idle" | "moving" | "roadblock" | "done";
+export type PlannerTaskBoardTone = "idle" | "moving" | "roadblock" | "done" | "hold";
 
 export function isPlannerTaskLogKind(v: unknown): v is PlannerTaskLogKind {
   return PLANNER_TASK_LOG_KINDS.includes(v as PlannerTaskLogKind);
@@ -94,6 +98,7 @@ export function plannerTaskBoardTone(task: {
   progress_count?: number;
   open_roadblocks?: number;
 }): PlannerTaskBoardTone {
+  if (task.status === "on_hold") return "hold";
   if ((task.open_roadblocks ?? 0) > 0) return "roadblock";
   if (task.status === "done") return "done";
   if (task.status === "doing" || (task.progress_count ?? 0) > 0) return "moving";
@@ -110,6 +115,8 @@ export function plannerTaskBoardLabel(tone: PlannerTaskBoardTone) {
       return "Moving";
     case "idle":
       return "Not moving";
+    case "hold":
+      return "On hold";
   }
 }
 
@@ -306,6 +313,28 @@ export function isPlannerTaskStatus(v: unknown): v is PlannerTaskStatus {
   return PLANNER_TASK_STATUSES.includes(v as PlannerTaskStatus);
 }
 
+export function isPlannerTaskPriority(v: unknown): v is PlannerTaskPriority {
+  return PLANNER_TASK_PRIORITIES.includes(v as PlannerTaskPriority);
+}
+
+export function plannerTaskPriorityLabel(priority: PlannerTaskPriority) {
+  switch (priority) {
+    case "high":
+      return "High";
+    case "medium":
+      return "Medium";
+    case "low":
+      return "Low";
+  }
+}
+
+const PRIORITY_RANK: Record<PlannerTaskPriority, number> = { high: 0, medium: 1, low: 2 };
+
+export function comparePlannerTaskPriority(a: PlannerTaskPriority, b: PlannerTaskPriority, highFirst = true) {
+  const diff = PRIORITY_RANK[a] - PRIORITY_RANK[b];
+  return highFirst ? diff : -diff;
+}
+
 export function isPlannerContactStatus(v: unknown): v is PlannerContactStatus {
   return PLANNER_CONTACT_STATUSES.includes(v as PlannerContactStatus);
 }
@@ -324,6 +353,8 @@ export function plannerTaskStatusLabel(s: PlannerTaskStatus) {
       return "Done";
     case "blocked":
       return "Blocked";
+    case "on_hold":
+      return "On hold";
   }
 }
 
@@ -389,6 +420,7 @@ export const PLANNER_NAV: { id: string; label: string; items: PlannerNavItem[] }
       { href: "/planner/follow-ups/contacts", label: "Contacts", hint: "People we know" },
       { href: "/planner/follow-ups", label: "Follow ups", hint: "Calls" },
       { href: "/planner/finances", label: "Finances", hint: "Money in and out", coreOnly: true },
+      { href: "/planner/clients", label: "Client work", hint: "Videos, links, prompts" },
       { href: "/planner/directory", label: "Directory", hint: "Links we keep" },
       { href: "/planner/people", label: "People", hint: "Tasks by person" },
       { href: "/planner/feed", label: "Feed", hint: "What the team is saying" },
@@ -404,6 +436,70 @@ export type PlannerPaymentMethod = (typeof PLANNER_PAYMENT_METHODS)[number];
 
 export const PLANNER_FINANCE_KINDS = ["expense", "revenue"] as const;
 export type PlannerFinanceKind = (typeof PLANNER_FINANCE_KINDS)[number];
+
+export const PLANNER_CLIENT_ITEM_KINDS = ["video", "work"] as const;
+export type PlannerClientItemKind = (typeof PLANNER_CLIENT_ITEM_KINDS)[number];
+
+export function isPlannerClientItemKind(v: unknown): v is PlannerClientItemKind {
+  return PLANNER_CLIENT_ITEM_KINDS.includes(v as PlannerClientItemKind);
+}
+
+export type PlannerClient = {
+  id: string;
+  name: string;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  videos_done: number;
+  videos_total: number;
+  work_done: number;
+  work_total: number;
+  link_count: number;
+  videos: { id: string; title: string; done: boolean }[];
+};
+
+export type PlannerClientItem = {
+  id: string;
+  client_id: string;
+  kind: PlannerClientItemKind;
+  title: string;
+  done: boolean;
+  created_at: string;
+};
+
+export type PlannerClientLink = {
+  id: string;
+  client_id: string;
+  label: string;
+  url: string;
+  created_at: string;
+};
+
+export type PlannerClientPromptGroup = {
+  id: string;
+  client_id: string;
+  name: string;
+  created_at: string;
+};
+
+export type PlannerClientPrompt = {
+  id: string;
+  client_id: string;
+  group_id: string | null;
+  title: string;
+  category: string | null;
+  body: string;
+  created_at: string;
+};
+
+export type PlannerClientPage = {
+  client: { id: string; name: string; created_by: string };
+  items: PlannerClientItem[];
+  links: PlannerClientLink[];
+  groups: PlannerClientPromptGroup[];
+  prompts: PlannerClientPrompt[];
+  promptsLocked: boolean;
+};
 
 export type PlannerDirectoryItem = {
   id: string;

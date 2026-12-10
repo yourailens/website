@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CAST_HOME, type CastBundle, type CoyailEpisode, type CoyailPerson, type CoyailShow } from "@/data/cast-of-yail";
+import { captureVideoPosterBlob } from "@/lib/media/capture-video-poster";
 
 const FIELD =
   "w-full rounded-2xl border border-white/15 bg-white/[0.06] px-3.5 py-2.5 text-sm text-white placeholder:text-white/40 caret-white outline-none transition focus:border-white/40 focus:bg-white/[0.09]";
@@ -23,11 +24,11 @@ const PERSON_FIELDS: { key: keyof CoyailPerson; label: string; rows: number }[] 
   { key: "revealing_moment", label: "A revealing moment", rows: 4 },
 ];
 
-type UploadState = {
-  label: string;
-  fileName: string;
-  percent: number;
-} | null;
+type UploadResult = {
+  url: string;
+  media_type?: "video" | "image";
+  poster_url?: string | null;
+};
 
 function blankPerson(order: number): CoyailPerson {
   return {
@@ -66,22 +67,92 @@ function blankEpisode(order: number): CoyailEpisode {
   };
 }
 
-function uploadFile(file: File, onProgress?: (percent: number) => void) {
-  return new Promise<{ url: string; media_type?: "video" | "image" }>((resolve, reject) => {
-    const fd = new FormData();
-    fd.set("file", file);
+function isVideoFile(file: File) {
+  return file.type.startsWith("video/") || /\.(mp4|mov|webm|m4v|mkv)$/i.test(file.name);
+}
+
+type UploadPhase = "preparing" | "uploading" | "finishing";
+
+type PresignResponse = {
+  uploadUrl?: string;
+  publicUrl?: string;
+  contentType?: string;
+  media_type?: "video" | "image";
+  error?: string;
+};
+
+function putToUrl(
+  uploadUrl: string,
+  body: Blob,
+  contentType: string,
+  onProgress?: (percent: number) => void
+): Promise<void> {
+  return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/admin/cast-of-yail/upload");
-    xhr.responseType = "json";
+    xhr.open("PUT", uploadUrl);
+    xhr.setRequestHeader("Content-Type", contentType);
     xhr.upload.onprogress = (event) => {
-      if (!event.lengthComputable) return;
+      if (!event.lengthComputable || event.total <= 0) return;
       onProgress?.(Math.max(0, Math.min(100, Math.round((event.loaded / event.total) * 100))));
     };
     xhr.onload = () => {
-      const body = (xhr.response ?? {}) as { url?: string; media_type?: "video" | "image"; error?: string };
-      if (xhr.status >= 200 && xhr.status < 300 && body.url) {
+      if (xhr.status >= 200 && xhr.status < 300) {
         onProgress?.(100);
-        resolve({ url: body.url, media_type: body.media_type });
+        resolve();
+        return;
+      }
+      reject(new Error(`Storage upload failed (${xhr.status})`));
+    };
+    xhr.onerror = () => reject(new Error("Storage upload failed"));
+    xhr.onabort = () => reject(new Error("Upload cancelled"));
+    xhr.send(body);
+  });
+}
+
+async function presign(fileName: string, contentType: string, kind: "media" | "poster") {
+  const res = await fetch("/api/admin/cast-of-yail/upload/presign", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ filename: fileName, contentType, kind }),
+  });
+  const body = (await res.json().catch(() => ({}))) as PresignResponse;
+  if (!res.ok || !body.uploadUrl || !body.publicUrl) {
+    throw new Error(body.error || "Could not start upload");
+  }
+  return body as Required<Pick<PresignResponse, "uploadUrl" | "publicUrl">> & PresignResponse;
+}
+
+/** Proxy through Next → S3 (slow for big videos; used only if direct S3 PUT fails). */
+function uploadViaServer(
+  file: File,
+  posterBlob?: Blob | null,
+  onProgress?: (percent: number, phase: UploadPhase) => void
+): Promise<UploadResult> {
+  return new Promise((resolve, reject) => {
+    const fd = new FormData();
+    fd.append("file", file, file.name);
+    if (posterBlob && posterBlob.size > 0) {
+      fd.append("poster", posterBlob, "poster.jpg");
+    }
+
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/admin/cast-of-yail/upload");
+    xhr.responseType = "json";
+
+    xhr.upload.onprogress = (event) => {
+      if (!event.lengthComputable || event.total <= 0) return;
+      // Cap at 70% — remaining time is the server → S3 hop.
+      const percent = Math.max(1, Math.min(70, Math.round((event.loaded / event.total) * 70)));
+      onProgress?.(percent, "uploading");
+    };
+
+    xhr.upload.onload = () => onProgress?.(75, "finishing");
+
+    xhr.onload = () => {
+      const body = (xhr.response ?? {}) as UploadResult & { error?: string };
+      if (xhr.status >= 200 && xhr.status < 300 && body.url) {
+        onProgress?.(100, "finishing");
+        resolve(body);
         return;
       }
       reject(new Error(body.error || "Upload failed"));
@@ -92,59 +163,196 @@ function uploadFile(file: File, onProgress?: (percent: number) => void) {
   });
 }
 
-function UploadProgressBar({ state }: { state: UploadState }) {
-  if (!state) return null;
-  const indeterminate = state.percent <= 0;
+/** Direct browser → S3 upload so % tracks the real transfer (no stuck 99% while server re-uploads). */
+async function uploadFile(
+  file: File,
+  posterBlob?: Blob | null,
+  onProgress?: (percent: number, phase: UploadPhase) => void
+): Promise<UploadResult> {
+  const mediaType = file.type || (isVideoFile(file) ? "video/mp4" : "image/jpeg");
+
+  try {
+    onProgress?.(0, "uploading");
+    const media = await presign(file.name, mediaType, "media");
+    await putToUrl(media.uploadUrl, file, media.contentType || mediaType, (percent) => {
+      // Leave a little room for the poster put when present.
+      const capped = posterBlob && posterBlob.size > 0 ? Math.min(percent, 92) : percent;
+      onProgress?.(capped, "uploading");
+    });
+
+    let poster_url: string | null = media.media_type === "image" ? media.publicUrl : null;
+    if (posterBlob && posterBlob.size > 0) {
+      onProgress?.(93, "uploading");
+      const poster = await presign("poster.jpg", "image/jpeg", "poster");
+      await putToUrl(poster.uploadUrl, posterBlob, poster.contentType || "image/jpeg", (percent) => {
+        onProgress?.(93 + Math.round(percent * 0.07), "uploading");
+      });
+      poster_url = poster.publicUrl;
+    }
+
+    onProgress?.(100, "uploading");
+    return {
+      url: media.publicUrl,
+      media_type: media.media_type ?? (isVideoFile(file) ? "video" : "image"),
+      poster_url,
+    };
+  } catch (directErr) {
+    console.warn("direct S3 upload failed, falling back to server proxy", directErr);
+    onProgress?.(0, "finishing");
+    return uploadViaServer(file, posterBlob, onProgress);
+  }
+}
+
+function UploadSlot({
+  uploading,
+  fileName,
+  percent,
+  phase,
+  label,
+  disabled,
+  onPick,
+}: {
+  uploading: boolean;
+  fileName: string;
+  percent: number;
+  phase: UploadPhase;
+  label: string;
+  disabled?: boolean;
+  onPick: () => void;
+}) {
+  const status =
+    phase === "preparing"
+      ? "Preparing…"
+      : phase === "finishing"
+        ? "Saving to storage…"
+        : "Uploading";
+  const showNumber = phase === "uploading" || phase === "finishing";
+
   return (
-    <div className="mt-3 rounded-2xl border border-sky-300/25 bg-sky-400/10 px-3.5 py-3" role="status" aria-live="polite">
-      <div className="flex items-center justify-between gap-3 text-sm text-white/85">
-        <p className="min-w-0 truncate">
-          Uploading {state.label}
-          {state.fileName ? <span className="text-white/45"> · {state.fileName}</span> : null}
-        </p>
-        <span className="shrink-0 font-mono text-xs text-sky-200">{indeterminate ? "…" : `${state.percent}%`}</span>
-      </div>
-      <div className="relative mt-2 h-2 overflow-hidden rounded-full bg-white/10">
-        {indeterminate ? (
-          <span
-            className="absolute inset-y-0 w-1/3 rounded-full bg-sky-300"
-            style={{ animation: "coyail-upload-slide 1.1s ease-in-out infinite" }}
-          />
+    <div className="mt-2">
+      <button
+        type="button"
+        disabled={disabled || uploading}
+        onClick={onPick}
+        className="relative w-full overflow-hidden rounded-full border border-dashed border-white/25 py-3 text-sm text-white/80 transition hover:border-white/40 hover:text-white disabled:cursor-wait disabled:border-sky-300/50 disabled:text-white"
+      >
+        {uploading ? (
+          <span className="flex items-center justify-center gap-3 px-4">
+            <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-white/25 border-t-white" aria-hidden />
+            <span className="min-w-0 truncate">
+              {status} {fileName}
+            </span>
+            {showNumber ? (
+              <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-sky-200">{percent}%</span>
+            ) : null}
+          </span>
         ) : (
-          <span className="absolute inset-y-0 left-0 rounded-full bg-sky-300 transition-[width] duration-150" style={{ width: `${state.percent}%` }} />
+          label
         )}
-      </div>
-      <style>{`@keyframes coyail-upload-slide { 0% { transform: translateX(-120%); } 100% { transform: translateX(340%); } }`}</style>
+      </button>
+      {uploading ? (
+        <div className="mt-2" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label="Upload progress">
+          <div className="flex items-center justify-between gap-3 text-xs text-white/55">
+            <span className="truncate">{fileName || "Uploading"}</span>
+            <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-sky-200">
+              {showNumber ? `${percent}%` : "…"}
+            </span>
+          </div>
+          <div className="relative mt-1.5 h-2.5 overflow-hidden rounded-full bg-white/10">
+            {phase === "preparing" ? (
+              <span
+                className="absolute inset-y-0 w-1/3 rounded-full bg-sky-300"
+                style={{ animation: "coyail-upload-slide 1.1s ease-in-out infinite" }}
+              />
+            ) : (
+              <span
+                className="absolute inset-y-0 left-0 rounded-full bg-sky-300 transition-[width] duration-150"
+                style={{ width: `${Math.max(percent, 2)}%` }}
+              />
+            )}
+          </div>
+          <style>{`@keyframes coyail-upload-slide { 0% { transform: translateX(-120%); } 100% { transform: translateX(340%); } }`}</style>
+        </div>
+      ) : null}
     </div>
   );
 }
 
-function FileField({
+function MediaUploadField({
   label,
   accept,
+  readyLabel,
   disabled,
-  onPick,
+  uploading,
+  uploadName,
+  percent,
+  phase,
+  active,
+  onStart,
+  onProgress,
+  onDone,
+  onError,
 }: {
   label: string;
   accept: string;
+  readyLabel: string;
   disabled?: boolean;
-  onPick: (file: File) => void;
+  uploading: boolean;
+  uploadName: string;
+  percent: number;
+  phase: UploadPhase;
+  active: boolean;
+  onStart: (fileName: string) => void;
+  onProgress: (percent: number, phase: UploadPhase) => void;
+  onDone: (uploaded: UploadResult, file: File) => void;
+  onError: (message: string) => void;
 }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
   return (
-    <label className={LABEL}>
-      {label}
+    <div>
+      <p className={LABEL}>{label}</p>
       <input
-        className="mt-2 block w-full text-sm text-white/70 file:mr-3 file:rounded-full file:border-0 file:bg-white file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-black"
+        ref={inputRef}
         type="file"
         accept={accept}
-        disabled={disabled}
+        className="hidden"
+        disabled={disabled || uploading}
         onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = "";
-          if (file) onPick(file);
+          if (!file) return;
+          onStart(file.name);
+          void (async () => {
+            try {
+              let posterBlob: Blob | null = null;
+              if (isVideoFile(file)) {
+                onProgress(0, "preparing");
+                try {
+                  posterBlob = await captureVideoPosterBlob(file);
+                } catch (captureErr) {
+                  console.warn("cast-of-yail poster capture failed", captureErr);
+                }
+              }
+              onProgress(0, "uploading");
+              const uploaded = await uploadFile(file, posterBlob, onProgress);
+              onDone(uploaded, file);
+            } catch (error: unknown) {
+              onError(error instanceof Error ? error.message : "Upload failed");
+            }
+          })();
         }}
       />
-    </label>
+      <UploadSlot
+        uploading={active && uploading}
+        fileName={uploadName}
+        percent={percent}
+        phase={phase}
+        label={readyLabel}
+        disabled={disabled || (uploading && !active)}
+        onPick={() => inputRef.current?.click()}
+      />
+    </div>
   );
 }
 
@@ -156,7 +364,11 @@ export default function CastOfYailDesk() {
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
-  const [upload, setUpload] = useState<UploadState>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadName, setUploadName] = useState("");
+  const [uploadSlot, setUploadSlot] = useState("");
+  const [uploadPercent, setUploadPercent] = useState(0);
+  const [uploadPhase, setUploadPhase] = useState<UploadPhase>("preparing");
 
   useEffect(() => {
     let cancelled = false;
@@ -204,25 +416,31 @@ export default function CastOfYailDesk() {
     }
   }
 
-  async function runUpload(file: File, label: string, apply: (uploaded: { url: string; media_type?: "video" | "image" }) => void) {
+  function beginUpload(slot: string, fileName: string) {
     setErr("");
     setMsg("");
-    setBusy(true);
-    setUpload({ label, fileName: file.name, percent: 0 });
-    try {
-      const uploaded = await uploadFile(file, (percent) => setUpload({ label, fileName: file.name, percent }));
-      apply(uploaded);
-      setMsg(`${label} attached. Save to publish.`);
-    } catch (error: unknown) {
-      setErr(error instanceof Error ? error.message : "Upload failed");
-    } finally {
-      setUpload(null);
-      setBusy(false);
-    }
+    setUploadSlot(slot);
+    setUploadName(fileName);
+    setUploadPercent(0);
+    setUploadPhase("preparing");
+    setUploading(true);
+  }
+
+  function trackUpload(percent: number, phase: UploadPhase) {
+    setUploadPercent(percent);
+    setUploadPhase(phase);
+  }
+
+  function endUpload() {
+    setUploading(false);
+    setUploadSlot("");
+    setUploadName("");
+    setUploadPercent(0);
+    setUploadPhase("preparing");
   }
 
   const ready = bundle?.ready === true;
-  const locked = !ready || busy;
+  const locked = !ready || busy || uploading;
 
   return (
     <div className="mx-auto max-w-4xl text-white">
@@ -242,7 +460,6 @@ export default function CastOfYailDesk() {
       ) : null}
       {err ? <p className="mt-4 text-sm text-rose-300">{err}</p> : null}
       {msg ? <p className="mt-4 text-sm text-emerald-300">{msg}</p> : null}
-      <UploadProgressBar state={upload} />
 
       {show ? (
         <section className="mt-8 rounded-[1.35rem] border border-white/12 bg-white/[0.04] p-5">
@@ -274,11 +491,27 @@ export default function CastOfYailDesk() {
             <textarea className={`${FIELD} mt-1.5`} rows={5} value={show.plot} disabled={locked} onChange={(e) => setShow({ ...show, plot: e.target.value })} />
           </label>
           <div className="mt-4">
-            <FileField
+            <MediaUploadField
               label="Logo"
               accept="image/*"
-              disabled={locked}
-              onPick={(file) => void runUpload(file, "logo", (uploaded) => setShow({ ...show, logo_url: uploaded.url }))}
+              readyLabel={show.logo_url ? "Replace logo" : "Upload logo"}
+              disabled={!ready || busy}
+              uploading={uploading}
+              uploadName={uploadName}
+              percent={uploadPercent}
+              phase={uploadPhase}
+              active={uploadSlot === "logo"}
+              onStart={(name) => beginUpload("logo", name)}
+              onProgress={trackUpload}
+              onDone={(uploaded) => {
+                setShow({ ...show, logo_url: uploaded.url });
+                setMsg("Logo attached. Save the show to publish it.");
+                endUpload();
+              }}
+              onError={(message) => {
+                setErr(message);
+                endUpload();
+              }}
             />
           </div>
           {show.logo_url ? (
@@ -379,7 +612,7 @@ export default function CastOfYailDesk() {
             <div className="mt-5 rounded-2xl border border-white/15 bg-white/[0.03] p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-heading text-xl">{episode.id ? "Edit episode" : "New episode"}</h3>
-                <button type="button" className={CHIP} disabled={busy} onClick={() => setEpisode(null)}>
+                <button type="button" className={CHIP} disabled={busy || uploading} onClick={() => setEpisode(null)}>
                   Cancel
                 </button>
               </div>
@@ -423,13 +656,27 @@ export default function CastOfYailDesk() {
                       onChange={(e) => setEpisode({ ...episode, brand_name: e.target.value })}
                     />
                   </label>
-                  <FileField
+                  <MediaUploadField
                     label="Brand logo"
                     accept="image/*"
-                    disabled={locked}
-                    onPick={(file) =>
-                      void runUpload(file, "brand logo", (uploaded) => setEpisode({ ...episode, brand_logo_url: uploaded.url }))
-                    }
+                    readyLabel={episode.brand_logo_url ? "Replace brand logo" : "Upload brand logo"}
+                    disabled={!ready || busy}
+                    uploading={uploading}
+                    uploadName={uploadName}
+                    percent={uploadPercent}
+                    phase={uploadPhase}
+                    active={uploadSlot === "brand-logo"}
+                    onStart={(name) => beginUpload("brand-logo", name)}
+                    onProgress={trackUpload}
+                    onDone={(uploaded) => {
+                      setEpisode({ ...episode, brand_logo_url: uploaded.url });
+                      setMsg("Brand logo attached. Save the episode.");
+                      endUpload();
+                    }}
+                    onError={(message) => {
+                      setErr(message);
+                      endUpload();
+                    }}
                   />
                   {episode.brand_logo_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -448,28 +695,80 @@ export default function CastOfYailDesk() {
                 />
               </label>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <FileField
+                <MediaUploadField
                   label="Picture or video"
-                  accept="video/mp4,video/webm,video/quicktime,image/*"
-                  disabled={locked}
-                  onPick={(file) =>
-                    void runUpload(file, "episode media", (uploaded) =>
-                      setEpisode({
-                        ...episode,
-                        media_url: uploaded.url,
-                        media_type: uploaded.media_type ?? null,
-                        poster_url: uploaded.media_type === "image" ? uploaded.url : episode.poster_url,
-                      })
-                    )
+                  accept="video/mp4,video/webm,video/quicktime,image/*,.mp4,.mov,.webm"
+                  readyLabel={
+                    episode.media_url
+                      ? `Ready · ${episode.media_type ?? "media"} — replace`
+                      : "Upload image or video"
                   }
+                  disabled={!ready || busy}
+                  uploading={uploading}
+                  uploadName={uploadName}
+                  percent={uploadPercent}
+                  phase={uploadPhase}
+                  active={uploadSlot === "episode-media"}
+                  onStart={(name) => beginUpload("episode-media", name)}
+                  onProgress={trackUpload}
+                  onDone={(uploaded) => {
+                    setEpisode({
+                      ...episode,
+                      media_url: uploaded.url,
+                      media_type: uploaded.media_type ?? null,
+                      poster_url: uploaded.poster_url ?? (uploaded.media_type === "image" ? uploaded.url : episode.poster_url),
+                    });
+                    setMsg(
+                      uploaded.media_type === "video" && uploaded.poster_url
+                        ? "Video and poster attached. Save the episode."
+                        : "Media attached. Save the episode."
+                    );
+                    endUpload();
+                  }}
+                  onError={(message) => {
+                    setErr(message);
+                    endUpload();
+                  }}
                 />
-                <FileField
+                <MediaUploadField
                   label="Poster"
                   accept="image/*"
-                  disabled={locked}
-                  onPick={(file) => void runUpload(file, "poster", (uploaded) => setEpisode({ ...episode, poster_url: uploaded.url }))}
+                  readyLabel={episode.poster_url ? "Replace poster" : "Upload poster"}
+                  disabled={!ready || busy}
+                  uploading={uploading}
+                  uploadName={uploadName}
+                  percent={uploadPercent}
+                  phase={uploadPhase}
+                  active={uploadSlot === "poster"}
+                  onStart={(name) => beginUpload("poster", name)}
+                  onProgress={trackUpload}
+                  onDone={(uploaded) => {
+                    setEpisode({ ...episode, poster_url: uploaded.url });
+                    setMsg("Poster attached. Save the episode.");
+                    endUpload();
+                  }}
+                  onError={(message) => {
+                    setErr(message);
+                    endUpload();
+                  }}
                 />
               </div>
+              {episode.media_url ? (
+                <div className="mt-3 overflow-hidden rounded-xl bg-black" style={{ aspectRatio: "4 / 3" }}>
+                  {episode.media_type === "image" ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={episode.media_url} alt="" className="h-full w-full object-contain" />
+                  ) : (
+                    <video
+                      src={episode.media_url}
+                      poster={episode.poster_url ?? undefined}
+                      className="h-full w-full object-contain"
+                      controls
+                      playsInline
+                    />
+                  )}
+                </div>
+              ) : null}
               {episode.media_url ? (
                 <div className="mt-3 flex flex-wrap items-center gap-3">
                   <p className="min-w-0 flex-1 truncate text-xs text-white/45">{episode.media_url}</p>
@@ -614,7 +913,7 @@ export default function CastOfYailDesk() {
             <div className="mt-5 rounded-2xl border border-white/15 bg-white/[0.03] p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-heading text-xl">{person.id ? "Edit character" : "New character"}</h3>
-                <button type="button" className={CHIP} disabled={busy} onClick={() => setPerson(null)}>
+                <button type="button" className={CHIP} disabled={busy || uploading} onClick={() => setPerson(null)}>
                   Cancel
                 </button>
               </div>
@@ -628,11 +927,27 @@ export default function CastOfYailDesk() {
                   )}
                 </div>
                 <div>
-                  <FileField
+                  <MediaUploadField
                     label="Portrait"
                     accept="image/*"
-                    disabled={locked}
-                    onPick={(file) => void runUpload(file, "portrait", (uploaded) => setPerson({ ...person, portrait_url: uploaded.url }))}
+                    readyLabel={person.portrait_url ? "Replace portrait" : "Upload portrait"}
+                    disabled={!ready || busy}
+                    uploading={uploading}
+                    uploadName={uploadName}
+                    percent={uploadPercent}
+                    phase={uploadPhase}
+                    active={uploadSlot === "portrait"}
+                    onStart={(name) => beginUpload("portrait", name)}
+                    onProgress={trackUpload}
+                    onDone={(uploaded) => {
+                      setPerson({ ...person, portrait_url: uploaded.url });
+                      setMsg("Portrait attached. Save the character.");
+                      endUpload();
+                    }}
+                    onError={(message) => {
+                      setErr(message);
+                      endUpload();
+                    }}
                   />
                   {person.portrait_url ? (
                     <button

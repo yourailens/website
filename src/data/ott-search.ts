@@ -16,7 +16,7 @@ export const OTT_SEARCH_CHIPS: { label: string; query: string }[] = [
   { label: "Films", query: "films" },
   { label: "Community", query: "community" },
   { label: "Events", query: "events" },
-  { label: "Pricing", query: "pricing" },
+  { label: "Contact", query: "contact" },
 ];
 
 export const OTT_SEARCH_CATALOG: OttSearchHit[] = [
@@ -68,12 +68,6 @@ export const OTT_SEARCH_CATALOG: OttSearchHit[] = [
     subtitle: "Faces behind the work",
   },
   {
-    href: "/pricing",
-    title: "Pricing",
-    kind: "Page",
-    subtitle: "Packages, briefs, and call sheets",
-  },
-  {
     href: "/events",
     title: "Events",
     kind: "Page",
@@ -90,7 +84,7 @@ export const OTT_SEARCH_CATALOG: OttSearchHit[] = [
     href: "/contact",
     title: "Contact",
     kind: "Page",
-    subtitle: "Commission a world",
+    subtitle: "Films and ads from 40k",
   },
   {
     href: "/images",

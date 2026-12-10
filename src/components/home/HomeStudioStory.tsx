@@ -189,7 +189,7 @@ export default async function HomeStudioStory() {
       : null;
 
   return (
-    <div className="space-y-16 bg-black pb-24 pt-10 text-white sm:space-y-20">
+    <div className="space-y-16 bg-black pb-4 pt-10 text-white sm:space-y-20">
       <section id="ads" className="relative pt-4">
         <div className="flex items-end justify-between gap-4 px-5 sm:px-8 lg:px-16 xl:pl-52 xl:pr-10">
           <div>

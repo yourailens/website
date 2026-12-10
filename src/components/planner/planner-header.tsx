@@ -7,6 +7,7 @@ export type PlannerHeaderBits =
   | { kind: "followups"; due: number; won: number }
   | { kind: "contacts"; count: number }
   | { kind: "links"; count: number }
+  | { kind: "clients"; count: number }
   | { kind: "finances"; net: number }
   | { kind: "milestones"; moving: number; landed: number };
 
@@ -37,7 +38,9 @@ export function useSetPlannerHeader(bits: PlannerHeaderBits) {
           ? `contacts:${bits.count}`
           : bits.kind === "links"
             ? `links:${bits.count}`
-            : bits.kind === "milestones"
+            : bits.kind === "clients"
+              ? `clients:${bits.count}`
+              : bits.kind === "milestones"
               ? `milestones:${bits.moving}:${bits.landed}`
               : `finances:${bits.net}`;
   useEffect(() => {

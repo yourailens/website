@@ -3,7 +3,9 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { PlannerMember } from "@/data/planner";
+import { GiFeather, GiFlame, GiPlainCircle } from "react-icons/gi";
+import type { PlannerMember, PlannerTaskPriority } from "@/data/planner";
+import { PLANNER_TASK_PRIORITIES, plannerTaskPriorityLabel } from "@/data/planner";
 import PlannerDate from "@/components/planner/PlannerDate";
 import { PlannerFace } from "@/components/planner/planner-look";
 import { P_BTN_FANCY, P_PAGE } from "@/components/planner/planner-ui";
@@ -37,7 +39,7 @@ export default function TaskCreate({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [draft, setDraft] = useState({ title: "", notes: "", deadline: "", assignee_id: me.id });
+  const [draft, setDraft] = useState({ title: "", notes: "", deadline: "", assignee_id: me.id, priority: "medium" as PlannerTaskPriority });
 
   const people = useMemo(() => {
     return members
@@ -113,6 +115,36 @@ export default function TaskCreate({
           })}
         </div>
 
+        <p className="mt-8 text-[12px] font-semibold uppercase tracking-[0.16em] text-white/40">Priority</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {PLANNER_TASK_PRIORITIES.map((priority) => {
+            const on = draft.priority === priority;
+            const Icon = priority === "high" ? GiFlame : priority === "medium" ? GiPlainCircle : GiFeather;
+            return (
+              <button
+                key={priority}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setDraft({ ...draft, priority })}
+                className={`inline-flex h-11 items-center gap-1.5 rounded-full border px-3.5 text-[14px] font-semibold ${
+                  on ? "border-transparent" : "border-white/20 bg-white/[0.04] text-white"
+                }`}
+                style={
+                  on
+                    ? {
+                        background: priority === "high" ? "#ff4d57" : priority === "medium" ? "#f0b429" : "#8b7cff",
+                        color: priority === "medium" ? "#1a1408" : "#fff",
+                      }
+                    : undefined
+                }
+              >
+                <Icon className="text-[18px]" />
+                {plannerTaskPriorityLabel(priority)}
+              </button>
+            );
+          })}
+        </div>
+
         <p className="mt-8 text-[12px] font-semibold uppercase tracking-[0.16em] text-white/40">When</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {quick.map((q) => {
@@ -158,20 +190,20 @@ export default function TaskCreate({
       <aside className="mt-6 lg:mt-0">
         <p className="mb-3 text-[12px] font-semibold uppercase tracking-[0.16em] text-white/40">On the board</p>
         <article className="flex aspect-square flex-col overflow-hidden rounded-[32px] border border-white/18 bg-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] backdrop-blur-2xl">
-          <div className="flex items-center justify-center gap-2 bg-[#ff3b30] px-4 py-3 text-[15px] font-semibold text-white">Not done</div>
-          <div className="flex min-h-0 flex-1 flex-col px-5 py-4">
-            <h3 className={`line-clamp-3 text-[22px] font-bold leading-[1.15] ${draft.title.trim() ? "text-white" : "text-white/30"}`}>
+          <div className="flex min-h-0 flex-1 flex-col px-5 py-5">
+            <p className="text-[13px] font-semibold text-white/70">{plannerTaskPriorityLabel(draft.priority)}</p>
+            <h3 className={`mt-3 line-clamp-3 text-[22px] font-bold leading-[1.15] ${draft.title.trim() ? "text-white" : "text-white/30"}`}>
               {draft.title.trim() || "Your task"}
             </h3>
-            <p className={`mt-2 line-clamp-3 text-[14px] leading-[1.5] ${draft.notes.trim() ? "text-white/70" : "text-white/30"}`}>
+            <p className={`mt-2 line-clamp-3 text-[15px] leading-[1.5] ${draft.notes.trim() ? "text-white/70" : "text-white/30"}`}>
               {draft.notes.trim() || "Notes show up here"}
             </p>
             <div className="mt-auto flex items-center justify-between gap-3 pt-4">
               <span className="flex min-w-0 items-center gap-2">
                 <PlannerFace name={who} size={28} />
-                <span className="truncate text-[13px] text-white/55">{who}</span>
+                <span className="truncate text-[15px] text-white/70">{who}</span>
               </span>
-              <span className="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-[12px] text-white/55">{pretty(draft.deadline)}</span>
+              <span className="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-[13px] text-white/80">{pretty(draft.deadline)}</span>
             </div>
           </div>
         </article>

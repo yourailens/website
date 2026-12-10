@@ -14,9 +14,7 @@ function hideFooter(pathname: string | null) {
   if (pathname === "/vault" || pathname.startsWith("/vault/")) return true;
   if (pathname === "/the-cast-of-yail" || pathname.startsWith("/the-cast-of-yail/")) return true;
   if (pathname === "/contact") return true;
-  if (!pathname.startsWith("/pricing/")) return false;
-  if (pathname === "/pricing/estimator") return false;
-  return true;
+  return false;
 }
 
 function FooterColumn({

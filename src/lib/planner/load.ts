@@ -1,5 +1,12 @@
 import type {
   PlannerBio,
+  PlannerClient,
+  PlannerClientItem,
+  PlannerClientItemKind,
+  PlannerClientLink,
+  PlannerClientPage,
+  PlannerClientPrompt,
+  PlannerClientPromptGroup,
   PlannerContact,
   PlannerContactEntry,
   PlannerDirectoryItem,
@@ -26,6 +33,7 @@ import type {
   PlannerTaskStatus,
 } from "@/data/planner";
 import {
+  isPlannerClientItemKind,
   isPlannerContactStatus,
   isPlannerDirectoryKind,
   isPlannerEntryKind,
@@ -37,6 +45,7 @@ import {
   isPlannerMilestoneStatus,
   isPlannerPaymentMethod,
   isPlannerTaskLogKind,
+  isPlannerTaskPriority,
   isPlannerTaskStatus,
   plannerBioCategory,
   plannerMeetCount,
@@ -72,6 +81,7 @@ function rowToTask(row: Record<string, unknown>): PlannerTask | null {
     notes: (row.notes as string | null) ?? null,
     deadline: (row.deadline as string | null) ?? null,
     status: row.status,
+    priority: isPlannerTaskPriority(row.priority) ? row.priority : "medium",
     created_by: String(row.created_by ?? ""),
     assignee_id: String(row.assignee_id ?? ""),
     sort_order: Number(row.sort_order ?? 0),
@@ -1025,5 +1035,143 @@ export async function getPlannerMilestone(
       assignee: people.get(task.assignee_id) ?? null,
       creator: people.get(task.created_by) ?? null,
     })),
+  };
+}
+
+function rowToClientItem(row: Record<string, unknown>): PlannerClientItem | null {
+  if (!isPlannerClientItemKind(row.kind)) return null;
+  return {
+    id: String(row.id),
+    client_id: String(row.client_id ?? ""),
+    kind: row.kind as PlannerClientItemKind,
+    title: String(row.title ?? ""),
+    done: Boolean(row.done),
+    created_at: String(row.created_at ?? ""),
+  };
+}
+
+function rowToClientLink(row: Record<string, unknown>): PlannerClientLink {
+  return {
+    id: String(row.id),
+    client_id: String(row.client_id ?? ""),
+    label: String(row.label ?? ""),
+    url: String(row.url ?? ""),
+    created_at: String(row.created_at ?? ""),
+  };
+}
+
+function rowToPromptGroup(row: Record<string, unknown>): PlannerClientPromptGroup {
+  return {
+    id: String(row.id),
+    client_id: String(row.client_id ?? ""),
+    name: String(row.name ?? ""),
+    created_at: String(row.created_at ?? ""),
+  };
+}
+
+function rowToPrompt(row: Record<string, unknown>): PlannerClientPrompt {
+  return {
+    id: String(row.id),
+    client_id: String(row.client_id ?? ""),
+    group_id: row.group_id ? String(row.group_id) : null,
+    title: String(row.title ?? ""),
+    category: (row.category as string | null) ?? null,
+    body: String(row.body ?? ""),
+    created_at: String(row.created_at ?? ""),
+  };
+}
+
+export async function listPlannerClients(): Promise<{ rows: PlannerClient[]; missing: boolean }> {
+  const db = createServiceRoleClient();
+  const { data, error } = await db.from("planner_clients").select("*").order("name", { ascending: true });
+  if (error) {
+    if (softEmpty(error.message)) return { rows: [], missing: true };
+    throw new Error(error.message);
+  }
+  const clients = (data ?? []) as Record<string, unknown>[];
+  const ids = clients.map((row) => String(row.id));
+  const [itemsRes, linksRes] = await Promise.all([
+    ids.length
+      ? db.from("planner_client_items").select("id, client_id, kind, title, done, created_at").in("client_id", ids)
+      : Promise.resolve({ data: [], error: null }),
+    ids.length
+      ? db.from("planner_client_links").select("client_id").in("client_id", ids)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (itemsRes.error && !softEmpty(itemsRes.error.message)) throw new Error(itemsRes.error.message);
+  if (linksRes.error && !softEmpty(linksRes.error.message)) throw new Error(linksRes.error.message);
+
+  const rows = clients.map((row) => {
+    const id = String(row.id);
+    const items = ((itemsRes.data ?? []) as Record<string, unknown>[]).filter((item) => String(item.client_id) === id);
+    const videos = items
+      .filter((item) => item.kind === "video")
+      .slice()
+      .sort((a, b) => String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")));
+    const work = items.filter((item) => item.kind === "work");
+    const links = ((linksRes.data ?? []) as Record<string, unknown>[]).filter((link) => String(link.client_id) === id);
+    return {
+      id,
+      name: String(row.name ?? ""),
+      created_by: String(row.created_by ?? ""),
+      created_at: String(row.created_at ?? ""),
+      updated_at: String(row.updated_at ?? ""),
+      videos_done: videos.filter((item) => item.done).length,
+      videos_total: videos.length,
+      work_done: work.filter((item) => item.done).length,
+      work_total: work.length,
+      link_count: links.length,
+      videos: videos.map((item) => ({
+        id: String(item.id),
+        title: String(item.title ?? ""),
+        done: Boolean(item.done),
+      })),
+    } satisfies PlannerClient;
+  });
+  return { rows, missing: false };
+}
+
+export async function getPlannerClientWork(
+  id: string,
+  includePrompts: boolean,
+): Promise<{ missing: true } | { missing: false; page: PlannerClientPage | null }> {
+  const db = createServiceRoleClient();
+  const { data, error } = await db.from("planner_clients").select("id, name, created_by").eq("id", id).maybeSingle();
+  if (error) {
+    if (softEmpty(error.message)) return { missing: true };
+    throw new Error(error.message);
+  }
+  if (!data) return { missing: false, page: null };
+
+  const [itemsRes, linksRes, groupsRes, promptsRes] = await Promise.all([
+    db.from("planner_client_items").select("*").eq("client_id", id).order("created_at", { ascending: true }),
+    db.from("planner_client_links").select("id, client_id, label, url, created_at").eq("client_id", id).order("created_at", { ascending: true }),
+    includePrompts
+      ? db.from("planner_client_prompt_groups").select("id, client_id, name, created_at").eq("client_id", id).order("created_at", { ascending: true })
+      : Promise.resolve({ data: [], error: null }),
+    includePrompts
+      ? db.from("planner_client_prompts").select("id, client_id, group_id, title, category, body, created_at").eq("client_id", id).order("created_at", { ascending: true })
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  for (const res of [itemsRes, linksRes, groupsRes, promptsRes]) {
+    if (res.error && !softEmpty(res.error.message)) throw new Error(res.error.message);
+  }
+
+  return {
+    missing: false,
+    page: {
+      client: {
+        id: String(data.id),
+        name: String(data.name ?? ""),
+        created_by: String(data.created_by ?? ""),
+      },
+      items: ((itemsRes.data ?? []) as Record<string, unknown>[])
+        .map(rowToClientItem)
+        .filter((item): item is PlannerClientItem => Boolean(item)),
+      links: ((linksRes.data ?? []) as Record<string, unknown>[]).map(rowToClientLink),
+      groups: includePrompts ? ((groupsRes.data ?? []) as Record<string, unknown>[]).map(rowToPromptGroup) : [],
+      prompts: includePrompts ? ((promptsRes.data ?? []) as Record<string, unknown>[]).map(rowToPrompt) : [],
+      promptsLocked: !includePrompts,
+    },
   };
 }

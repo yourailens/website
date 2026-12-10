@@ -85,7 +85,7 @@ export default function PersonDesk({
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {initialTasks.filter((t) => t.status !== "done").map((t) => (
             <li key={t.id} className="min-w-0">
-              <TaskCard task={t} mine={t.assignee_id === me.id} />
+              <TaskCard task={t} mine={me.is_ceo || t.assignee_id === me.id} />
             </li>
           ))}
         </ul>
@@ -94,7 +94,7 @@ export default function PersonDesk({
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {initialTasks.filter((t) => t.status === "done").map((t) => (
             <li key={t.id} className="min-w-0">
-              <TaskCard task={t} mine={t.assignee_id === me.id} />
+              <TaskCard task={t} mine={me.is_ceo || t.assignee_id === me.id} />
             </li>
           ))}
         </ul>

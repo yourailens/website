@@ -37,6 +37,8 @@ export function statusTone(status: string) {
     case "blocked":
     case "lost":
       return { chip: "bg-[#e50914] text-white", wash: "from-[#e50914]/85" };
+    case "on_hold":
+      return { chip: "bg-[#facc15] text-[#1a1408]", wash: "from-[#facc15]/70" };
     case "paused":
       return { chip: "bg-[#52525b] text-white", wash: "from-[#52525b]/80" };
     case "contacted":
@@ -189,6 +191,15 @@ export function NavGlyph({ name }: { name: string }) {
       </svg>
     );
   }
+  if (name === "clients") {
+    return (
+      <svg viewBox="0 0 24 24" className={common} fill="none" aria-hidden>
+        <path d="M8 5.5 9.4 4h5.2L16 5.5" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+        <rect x="3.5" y="5.5" width="17" height="13.5" rx="2" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M3.5 9.5h17" stroke="currentColor" strokeWidth="1.6" />
+      </svg>
+    );
+  }
   if (name === "links") {
     return (
       <svg viewBox="0 0 24 24" className={common} fill="none" aria-hidden>
@@ -226,6 +237,7 @@ export function glyphFor(href: string) {
   if (href === "/planner/feed" || href === "/planner") return "feed";
   if (href.startsWith("/planner/milestones")) return "flag";
   if (href.startsWith("/planner/tasks")) return "tasks";
+  if (href.startsWith("/planner/clients")) return "clients";
   if (href.startsWith("/planner/follow-ups/contacts")) return "contacts";
   if (href.startsWith("/planner/follow-ups")) return "follow";
   if (href.startsWith("/planner/people")) return "people";

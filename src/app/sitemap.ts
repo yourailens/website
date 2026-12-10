@@ -1,7 +1,6 @@
 import type { MetadataRoute } from "next";
 import { getGalleryFilms, getGalleryImages } from "@/lib/gallery/load";
 import { galleryRouteId } from "@/lib/gallery/route-id";
-import { loadPublicServices } from "@/lib/services/load";
 import { getPublishedTeamMembers } from "@/lib/team/load";
 import { getPublishedVaultAvatars, getPublishedVaultEntries } from "@/lib/yail-vault/load";
 import { HOME_WATCH_TITLES } from "@/data/home-watch";
@@ -30,8 +29,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/events/ai-creator-workshop`, lastModified: new Date() },
     { url: `${base}/events/ai-creator-workshop/day-1`, lastModified: new Date() },
     { url: `${base}/events/ai-creator-workshop/day-2`, lastModified: new Date() },
-    { url: `${base}/pricing`, lastModified: new Date() },
-    { url: `${base}/pricing/estimator`, lastModified: new Date() },
     { url: `${base}/contact`, lastModified: new Date() },
     ...HOME_WATCH_TITLES.map((t) => ({
       url: `${base}/watch/${t.slug}`,
@@ -42,10 +39,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   try {
-    const [images, films, packages, team, vault, vaultAvatars] = await Promise.all([
+    const [images, films, team, vault, vaultAvatars] = await Promise.all([
       getGalleryImages(),
       getGalleryFilms(),
-      loadPublicServices(),
       getPublishedTeamMembers(),
       getPublishedVaultEntries(),
       getPublishedVaultAvatars(),
@@ -59,11 +55,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const filmUrls: MetadataRoute.Sitemap = films.map((film, i) => ({
       url: `${base}/films/${encodeURIComponent(galleryRouteId(film, i))}`,
       lastModified: new Date(),
-    }));
-
-    const packageUrls: MetadataRoute.Sitemap = packages.map((s) => ({
-      url: `${base}/pricing/${encodeURIComponent(s.slug)}`,
-      lastModified: new Date(s.updated_at || s.created_at),
     }));
 
     const teamUrls: MetadataRoute.Sitemap = team.map((m) => ({
@@ -91,7 +82,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     return [
       ...staticUrls,
-      ...packageUrls,
       ...imageUrls,
       ...filmUrls,
       ...teamUrls,

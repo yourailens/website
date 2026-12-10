@@ -6,7 +6,23 @@ import TaskCard from "@/components/planner/TaskCard";
 import { useSetPlannerHeader } from "@/components/planner/planner-header";
 import { P_PAGE } from "@/components/planner/planner-ui";
 
-type View = "all" | "mine" | "completed";
+type View = "all" | "mine" | "hold" | "completed";
+type When = "today" | "any";
+
+function live(task: PlannerTask) {
+  return task.status !== "done" && task.status !== "on_hold";
+}
+
+function todayKey() {
+  const d = new Date();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${month}-${day}`;
+}
+
+function dueKey(deadline: string | null) {
+  return deadline ? deadline.slice(0, 10) : "";
+}
 
 export default function TasksDesk({
   me,
@@ -16,30 +32,55 @@ export default function TasksDesk({
   initialTasks: PlannerTask[];
 }) {
   const [view, setView] = useState<View>("all");
+  const [when, setWhen] = useState<When>("today");
+  const today = useMemo(() => todayKey(), []);
 
-  const pool = useMemo(() => {
-    return view === "mine" ? initialTasks.filter((t) => t.assignee_id === me.id) : initialTasks;
-  }, [initialTasks, view, me.id]);
+  const shown = useMemo(() => {
+    const tasks =
+      view === "completed"
+        ? initialTasks.filter((task) => task.status === "done")
+        : view === "hold"
+          ? initialTasks.filter((task) => task.status === "on_hold")
+          : view === "mine"
+            ? initialTasks.filter((task) => task.assignee_id === me.id && live(task))
+            : initialTasks.filter(live);
+    const dated = when === "today" ? tasks.filter((task) => dueKey(task.deadline) === today) : tasks;
+    return dated.slice().sort((a, b) => {
+      const aDue = dueKey(a.deadline) || "9999-99-99";
+      const bDue = dueKey(b.deadline) || "9999-99-99";
+      return aDue.localeCompare(bDue);
+    });
+  }, [initialTasks, view, me.id, when, today]);
 
-  const open = useMemo(() => pool.filter((t) => t.status !== "done"), [pool]);
-  const done = useMemo(
-    () =>
-      pool
-        .filter((t) => t.status === "done")
-        .slice()
-        .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at)),
-    [pool],
-  );
+  const liveCount = initialTasks.filter(live).length;
+  const doneCount = initialTasks.filter((task) => task.status === "done").length;
+  useSetPlannerHeader({ kind: "tasks", open: liveCount, done: doneCount });
 
-  useSetPlannerHeader({ kind: "tasks", open: open.length, done: done.length });
+  function cards(tasks: PlannerTask[], empty: string) {
+    if (!tasks.length) return <p className="text-[16px] text-white/50">{empty}</p>;
+    return (
+      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {tasks.map((task) => (
+          <li key={task.id} className="min-w-0">
+            <TaskCard
+              task={task}
+              mine={me.is_ceo || task.assignee_id === me.id}
+              canRank={me.is_ceo || task.assignee_id === me.id || task.created_by === me.id}
+            />
+          </li>
+        ))}
+      </ul>
+    );
+  }
 
   return (
     <div className={P_PAGE}>
-      <div className="grid grid-cols-3 gap-1 rounded-[22px] border border-white/15 bg-white/[0.06] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]">
+      <div className="grid grid-cols-4 gap-1 rounded-[22px] border border-white/15 bg-white/[0.06] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]">
         {(
           [
             ["all", "All"],
             ["mine", "Mine"],
+            ["hold", "On hold"],
             ["completed", "Completed"],
           ] as const
         ).map(([id, label]) => {
@@ -50,11 +91,13 @@ export default function TasksDesk({
               type="button"
               aria-pressed={on}
               onClick={() => setView(id)}
-              className={`flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-[16px] px-2 text-[13px] font-semibold sm:gap-2 sm:text-[15px] ${
+              className={`flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-[16px] px-1 text-[12px] font-semibold sm:gap-1.5 sm:text-[14px] ${
                 on
                   ? id === "completed"
                     ? "bg-[#34c759] text-white shadow-[0_8px_18px_-10px_rgba(52,199,89,0.95)]"
-                    : "bg-white text-[#111] shadow-[0_8px_18px_-12px_rgba(0,0,0,0.6)]"
+                    : id === "hold"
+                      ? "bg-[#facc15] text-[#1a1408] shadow-[0_8px_18px_-10px_rgba(250,204,21,0.95)]"
+                      : "bg-white text-[#111] shadow-[0_8px_18px_-12px_rgba(0,0,0,0.6)]"
                   : "text-white/70"
               }`}
             >
@@ -72,6 +115,11 @@ export default function TasksDesk({
                   <path d="M6 18.5c.8-2.4 2.8-3.5 6-3.5s5.2 1.1 6 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
                 </svg>
               ) : null}
+              {id === "hold" ? (
+                <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" aria-hidden>
+                  <path d="M8 6v12M16 6v12" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+                </svg>
+              ) : null}
               {id === "completed" ? (
                 <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" aria-hidden>
                   <path d="M6 12.5 10 16.5 18 8" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
@@ -83,30 +131,70 @@ export default function TasksDesk({
         })}
       </div>
 
-      {view !== "completed" ? (
-      <section>
-        <h3 className="mb-3 text-[20px] font-bold">Open</h3>
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {open.map((t) => (
-            <li key={t.id} className="min-w-0">
-              <TaskCard task={t} mine={t.assignee_id === me.id} />
-            </li>
-          ))}
-        </ul>
-        {!open.length ? <p className="text-sm text-white/50">Nothing open.</p> : null}
-      </section>
-      ) : null}
+      <div className="grid grid-cols-2 gap-1 rounded-[22px] border border-white/15 bg-white/[0.06] p-1.5 sm:flex sm:w-fit">
+        {(
+          [
+            ["today", "Today"],
+            ["any", "All tasks"],
+          ] as const
+        ).map(([id, label]) => {
+          const on = when === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => setWhen(id)}
+              className={`inline-flex h-12 min-w-0 items-center justify-center gap-2 rounded-[16px] px-4 text-[15px] font-semibold sm:px-5 ${
+                on ? "bg-white text-[#111]" : "text-white/70"
+              }`}
+            >
+              {id === "today" ? (
+                <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" aria-hidden>
+                  <rect x="4" y="5" width="16" height="15" rx="2.5" stroke="currentColor" strokeWidth="1.8" />
+                  <path d="M8 3.5v3M16 3.5v3M4 10h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" aria-hidden>
+                  <path d="M5 7h14M5 12h14M5 17h10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                </svg>
+              )}
+              {label}
+            </button>
+          );
+        })}
+      </div>
 
-      <section id="completed">
-        <h3 className="mb-3 text-[20px] font-bold">Completed</h3>
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {done.map((t) => (
-            <li key={t.id} className="min-w-0">
-              <TaskCard task={t} mine={t.assignee_id === me.id} />
-            </li>
-          ))}
-        </ul>
-        {!done.length ? <p className="text-sm text-white/50">Nothing completed yet.</p> : null}
+      <section>
+        <h3 className="mb-3 text-[20px] font-bold">
+          {when === "today"
+            ? view === "hold"
+              ? "On hold today"
+              : view === "completed"
+                ? "Completed today"
+                : view === "mine"
+                  ? "Mine today"
+                  : "Today"
+            : view === "hold"
+              ? "On hold"
+              : view === "completed"
+                ? "Completed"
+                : view === "mine"
+                  ? "Mine"
+                  : "Open"}
+        </h3>
+        {cards(
+          shown,
+          when === "today"
+            ? "Nothing due today."
+            : view === "hold"
+              ? "Nothing on hold."
+              : view === "completed"
+                ? "Nothing completed yet."
+                : view === "mine"
+                  ? "Nothing assigned to you."
+                  : "Nothing open.",
+        )}
       </section>
     </div>
   );

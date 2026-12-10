@@ -6,6 +6,7 @@ import HomeBelowHero from "@/components/home/HomeBelowHero";
 import HomeHero from "@/components/home/HomeHero";
 import HomeSoundHero from "@/components/home/HomeSoundHero";
 import HomeSummitTease from "@/components/home/HomeSummitTease";
+import HomeRate from "@/components/home/HomeRate";
 import HomeStudioStory from "@/components/home/HomeStudioStory";
 import { SceneRail } from "@/components/home/LensChrome";
 import { ottCutYoutubeId } from "@/data/ott-cuts";
@@ -55,6 +56,7 @@ export default async function Home() {
       {heroes[0] ? <HomeHero /> : null}
       <HomeSummitTease />
       <HomeStudioStory />
+      <HomeRate />
     </div>
   );
 }

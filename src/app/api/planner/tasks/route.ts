@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { isPlannerTaskStatus } from "@/data/planner";
+import { isPlannerTaskPriority, isPlannerTaskStatus } from "@/data/planner";
 import { requirePlanner } from "@/lib/planner/auth";
 import { listPlannerTasks, nextPlannerSortOrder } from "@/lib/planner/load";
 import { milestoneSqlError } from "@/lib/planner/milestone-write";
@@ -36,6 +36,7 @@ export async function POST(req: NextRequest) {
   if (!title) return NextResponse.json({ error: "Title required" }, { status: 400 });
   const assignee_id = String(b.assignee_id ?? auth.member.id).trim();
   const status = isPlannerTaskStatus(b.status) ? b.status : "open";
+  const priority = isPlannerTaskPriority(b.priority) ? b.priority : "medium";
   const deadline = String(b.deadline ?? "").trim() || null;
   const notes = String(b.notes ?? "").trim() || null;
   const milestone_id = String(b.milestone_id ?? "").trim() || null;
@@ -47,6 +48,7 @@ export async function POST(req: NextRequest) {
     notes,
     deadline,
     status,
+    priority,
     created_by: auth.member.id,
     assignee_id,
     sort_order,
@@ -59,7 +61,7 @@ export async function POST(req: NextRequest) {
         error: milestone_id
           ? milestoneSqlError(error.message)
           : missing
-            ? "Run supabase/migrations/088_planner.sql in the Supabase SQL editor first."
+            ? "Run supabase/migrations/108_planner_task_priority.sql in the Supabase SQL editor."
             : error.message,
       },
       { status: 400 }

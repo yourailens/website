@@ -199,6 +199,7 @@ export default function MilestoneThread({
         notes: null,
         deadline: null,
         status: "open",
+        priority: "medium",
         created_by: meId,
         assignee_id: assigneeId,
         sort_order: 0,

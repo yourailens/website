@@ -81,7 +81,9 @@ function PlannerFrame({
           ? "/planner/follow-ups/contacts/new"
           : bits?.kind === "links"
             ? "/planner/directory/new"
-            : bits?.kind === "finances" && member?.is_core
+            : bits?.kind === "clients"
+              ? "/planner/clients/new"
+              : bits?.kind === "finances" && member?.is_core
               ? "/planner/finances/new"
               : bits?.kind === "milestones"
                 ? "/planner/milestones/new"
@@ -95,7 +97,9 @@ function PlannerFrame({
           ? "New person"
           : bits?.kind === "links"
             ? "New link"
-            : bits?.kind === "finances"
+            : bits?.kind === "clients"
+              ? "New client"
+              : bits?.kind === "finances"
               ? "New entry"
               : bits?.kind === "milestones"
                 ? "New milestone"
@@ -184,13 +188,23 @@ function PlannerFrame({
       {menuOpen ? null : (
         <div className="pointer-events-none fixed inset-x-0 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 flex items-end justify-between px-4 md:hidden">
           {createHref ? (
-            <Link
-              href={createHref}
-              aria-label={createLabel}
-              className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#2f6cff] text-[32px] font-semibold leading-none !text-white shadow-[0_12px_28px_-8px_rgba(47,108,255,0.95)]"
-            >
-              +
-            </Link>
+            createHref.startsWith("/planner/clients") ? (
+              <a
+                href={createHref}
+                aria-label={createLabel}
+                className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#2f6cff] text-[32px] font-semibold leading-none !text-white shadow-[0_12px_28px_-8px_rgba(47,108,255,0.95)]"
+              >
+                +
+              </a>
+            ) : (
+              <Link
+                href={createHref}
+                aria-label={createLabel}
+                className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#2f6cff] text-[32px] font-semibold leading-none !text-white shadow-[0_12px_28px_-8px_rgba(47,108,255,0.95)]"
+              >
+                +
+              </Link>
+            )
           ) : (
             <span className="h-14 w-14" aria-hidden />
           )}
@@ -209,23 +223,34 @@ function PlannerFrame({
       <div className="relative z-10 min-w-0 overflow-x-clip md:pl-[280px]">
         <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-white/10 bg-white/[0.04] px-4 py-3 backdrop-blur-xl sm:px-8">
           <h1 className={`min-w-0 truncate text-[16px] font-semibold ${bits ? "hidden md:block" : ""}`}>{viewing?.display_name || meta.title || "Planner"}</h1>
-          {bits?.kind === "contacts" || bits?.kind === "links" ? (
+          {bits?.kind === "contacts" || bits?.kind === "links" || bits?.kind === "clients" ? (
             <div className="ml-auto flex items-center gap-2">
               <span className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1.5">
                 <span className="text-[18px] font-bold leading-none">{bits.count}</span>
                 <span className="hidden text-[11px] uppercase tracking-[0.14em] text-white/40 md:inline">
-                  {bits.kind === "contacts" ? "People" : "Links"}
+                  {bits.kind === "contacts" ? "People" : bits.kind === "clients" ? "Clients" : "Links"}
                 </span>
               </span>
               {createHref ? (
-                <Link
-                  href={createHref}
-                  aria-label={createLabel}
-                  className="hidden items-center gap-2 rounded-full bg-gradient-to-b from-[#7eb0ff] to-[#2458e6] p-1.5 !text-white shadow-[0_12px_28px_-8px_rgba(47,108,255,1),inset_0_1px_0_rgba(255,255,255,0.65)] md:inline-flex md:px-3.5 md:py-1.5"
-                >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[22px] font-semibold leading-none text-[#2458e6]">+</span>
-                  <span className="pr-1 text-[14px] font-semibold">{createLabel}</span>
-                </Link>
+                bits.kind === "clients" ? (
+                  <a
+                    href={createHref}
+                    aria-label={createLabel}
+                    className="hidden items-center gap-2 rounded-full bg-gradient-to-b from-[#7eb0ff] to-[#2458e6] p-1.5 !text-white shadow-[0_12px_28px_-8px_rgba(47,108,255,1),inset_0_1px_0_rgba(255,255,255,0.65)] md:inline-flex md:px-3.5 md:py-1.5"
+                  >
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[22px] font-semibold leading-none text-[#2458e6]">+</span>
+                    <span className="pr-1 text-[14px] font-semibold">{createLabel}</span>
+                  </a>
+                ) : (
+                  <Link
+                    href={createHref}
+                    aria-label={createLabel}
+                    className="hidden items-center gap-2 rounded-full bg-gradient-to-b from-[#7eb0ff] to-[#2458e6] p-1.5 !text-white shadow-[0_12px_28px_-8px_rgba(47,108,255,1),inset_0_1px_0_rgba(255,255,255,0.65)] md:inline-flex md:px-3.5 md:py-1.5"
+                  >
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[22px] font-semibold leading-none text-[#2458e6]">+</span>
+                    <span className="pr-1 text-[14px] font-semibold">{createLabel}</span>
+                  </Link>
+                )
               ) : null}
             </div>
           ) : bits?.kind === "finances" ? (
