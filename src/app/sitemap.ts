@@ -5,6 +5,8 @@ import { getPublishedTeamMembers } from "@/lib/team/load";
 import { getPublishedVaultAvatars, getPublishedVaultEntries } from "@/lib/yail-vault/load";
 import { HOME_WATCH_TITLES } from "@/data/home-watch";
 import { getCastOfYail, publishedCast } from "@/lib/cast-of-yail/load";
+import { getCareers, publishedCareers } from "@/lib/careers/load";
+import { CAREERS_HOME, rolePath } from "@/data/careers";
 
 function siteOrigin(): string {
   return (process.env.PUBLIC_SITE_URL?.trim() || "https://yourailens.studio").replace(/\/+$/, "");
@@ -25,6 +27,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/the-cast-of-yail/episodes`, lastModified: new Date() },
     { url: `${base}/the-cast-of-yail/cast`, lastModified: new Date() },
     { url: `${base}/team`, lastModified: new Date() },
+    { url: `${base}${CAREERS_HOME}`, lastModified: new Date() },
     { url: `${base}/events`, lastModified: new Date() },
     { url: `${base}/events/ai-creator-workshop`, lastModified: new Date() },
     { url: `${base}/events/ai-creator-workshop/day-1`, lastModified: new Date() },
@@ -80,6 +83,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         lastModified: new Date(),
       }));
 
+    const careers = publishedCareers(await getCareers());
+    const roleUrls: MetadataRoute.Sitemap = careers.roles
+      .filter((role) => role.slug)
+      .map((role) => ({
+        url: `${base}${rolePath(encodeURIComponent(role.slug))}`,
+        lastModified: new Date(),
+      }));
+
     return [
       ...staticUrls,
       ...imageUrls,
@@ -88,6 +99,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...vaultUrls,
       ...vaultAvatarUrls,
       ...episodeUrls,
+      ...roleUrls,
     ];
   } catch {
     return staticUrls;

@@ -47,24 +47,25 @@ export default function ClientWorkPage({
     );
   }
 
-  const base = `/api/planner/clients/${page.client.id}`;
+  const client = page.client;
+  const base = `/api/planner/clients/${client.id}`;
   const videos = page.items.filter((item) => item.kind === "video");
   const work = page.items.filter((item) => item.kind === "work");
   const filmsDone = videos.filter((item) => item.done).length;
 
   async function rename() {
     const next = name.trim();
-    if (!next || next === page.client.name) {
-      setName(page.client.name);
+    if (!next || next === client.name) {
+      setName(client.name);
       return;
     }
     const ok = await call(base, "PATCH", { name: next });
-    if (!ok) setName(page.client.name);
+    if (!ok) setName(client.name);
   }
 
   async function removeClient() {
     setMenuOpen(false);
-    if (!window.confirm(`Remove ${page.client.name}? Checklists, links, and prompts go with it.`)) return;
+    if (!window.confirm(`Remove ${client.name}? Checklists, links, and prompts go with it.`)) return;
     setRemoving(true);
     const ok = await call(base, "DELETE");
     if (ok) window.location.assign("/planner/clients");

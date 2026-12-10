@@ -100,6 +100,12 @@ export const BROWSE_SECTIONS = [
         description: "The AI creators community.",
         image: "/images/img3.jpeg",
       },
+      {
+        href: "/careers",
+        label: "Careers",
+        description: "Open roles at the studio.",
+        image: "/images/img4.jpeg",
+      },
     ],
   },
 ] as const;
