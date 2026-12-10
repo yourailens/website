@@ -25,6 +25,7 @@ export default function CommunityStill({
   grade?: boolean;
 }) {
   const [ratio, setRatio] = useState<number | null>(null);
+  const posterSrc = poster?.trim() || null;
 
   function prime(node: HTMLVideoElement | null) {
     if (!node || node.dataset.primed === "1") return;
@@ -66,22 +67,41 @@ export default function CommunityStill({
 
   return (
     <span className="relative block h-full w-full bg-black">
-      <video
-        src={src}
-        muted
-        playsInline
-        preload="auto"
-        controls={false}
-        controlsList="nodownload noplaybackrate noremoteplayback"
-        disablePictureInPicture
-        disableRemotePlayback
-        draggable={false}
-        aria-label={alt}
-        ref={prime}
-        className={`pointer-events-none block h-full w-full bg-black object-cover ${grade ? "brightness-[0.78] contrast-110 saturate-90" : ""}`}
-        style={{ aspectRatio: ratio ? String(ratio) : "16 / 9" }}
-        onContextMenu={(event) => event.preventDefault()}
-      />
+      {posterSrc ? (
+        // A poster exists: show it rather than downloading the video for one frame.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={posterSrc}
+          loading="lazy"
+          decoding="async"
+          alt={alt}
+          draggable={false}
+          className={`pointer-events-none block h-full w-full bg-black object-cover ${grade ? "brightness-[0.78] contrast-110 saturate-90" : ""}`}
+          style={{ aspectRatio: ratio ? String(ratio) : "16 / 9" }}
+          onLoad={(event) => {
+            const node = event.currentTarget;
+            if (node.naturalWidth > 0 && node.naturalHeight > 0) setRatio(node.naturalWidth / node.naturalHeight);
+          }}
+          onContextMenu={(event) => event.preventDefault()}
+        />
+      ) : (
+        <video
+          src={src}
+          muted
+          playsInline
+          preload="metadata"
+          controls={false}
+          controlsList="nodownload noplaybackrate noremoteplayback"
+          disablePictureInPicture
+          disableRemotePlayback
+          draggable={false}
+          aria-label={alt}
+          ref={prime}
+          className={`pointer-events-none block h-full w-full bg-black object-cover ${grade ? "brightness-[0.78] contrast-110 saturate-90" : ""}`}
+          style={{ aspectRatio: ratio ? String(ratio) : "16 / 9" }}
+          onContextMenu={(event) => event.preventDefault()}
+        />
+      )}
       {grade ? (
         <span className="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-t from-black/55 via-black/20 to-black/30" />
       ) : null}

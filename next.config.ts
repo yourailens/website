@@ -71,6 +71,11 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // .mov originals were re-encoded to H.264 .mp4 (scripts/optimize-videos.sh).
+      { source: "/videos/sync1.mov", destination: "/videos/sync1.mp4", permanent: true },
+      { source: "/videos/cs3.mov", destination: "/videos/cs3-mov.mp4", permanent: true },
+      { source: "/videos/v1.mov", destination: "/videos/v1.mp4", permanent: true },
+      { source: "/videos/v2.mov", destination: "/videos/v2.mp4", permanent: true },
       {
         source: "/world-of-ai",
         destination: "/ai-verse",

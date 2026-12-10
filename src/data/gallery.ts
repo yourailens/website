@@ -66,13 +66,13 @@ export type GalleryFilm = {
 };
 
 export const GALLERY_FILMS: GalleryFilm[] = [
-  { src: "/videos/sync1.mov", title: "Sync", category: "photorealistic", orientation: "landscape" },
+  { src: "/videos/sync1.mp4", title: "Sync", category: "photorealistic", orientation: "landscape" },
   { src: "/videos/v3.mp4", title: "Vertical spot", category: "animations", orientation: "portrait" },
   { src: "/videos/sd1.mp4", title: "Studio reel", category: "product", orientation: "landscape" },
   { src: "/videos/v4.mp4", title: "Portrait reel", category: "animations", orientation: "portrait" },
   { src: "/videos/v04.mp4", title: "Campaign cut", category: "photorealistic", orientation: "landscape" },
   { src: "/videos/cs2.mp4", title: "Product story", category: "product", orientation: "landscape" },
   { src: "/videos/ws3.mp4", title: "Walkthrough", category: "photorealistic", orientation: "landscape" },
-  { src: "/videos/cs3.mov", title: "Launch film", category: "animations", orientation: "landscape" },
+  { src: "/videos/cs3-mov.mp4", title: "Launch film", category: "animations", orientation: "landscape" },
   { src: "/videos/w2.mp4", title: "Winter edit", category: "photorealistic", orientation: "landscape" },
 ];
