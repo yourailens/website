@@ -13,8 +13,8 @@
     "videos:optimize": "scripts/optimize-videos.sh"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1031.0",
-    "@aws-sdk/s3-request-presigner": "^3.1170.0",
+    "@aws-sdk/client-s3": "^3.1188.0",
+    "@aws-sdk/s3-request-presigner": "^3.1188.0",
     "@supabase/ssr": "^0.10.2",
     "@supabase/supabase-js": "^2.103.3",
     "@types/nodemailer": "^8.0.0",
