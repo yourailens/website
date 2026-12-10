@@ -1,9 +1,6 @@
-// Careers: shared contract for the public pages, the admin desk and the data layer.
-// Content lives in Supabase (supabase/migrations/112_careers.sql) and is edited at /admin/careers.
-// Built-in roles live in src/data/careers-roles.ts; admin rows with the same slug replace them, and admins can add more.
+// Careers: shared types and page copy. Roles live in src/data/careers-roles.ts.
 
 export const CAREERS_HOME = "/careers";
-export const CAREERS_ADMIN = "/admin/careers";
 
 export function rolePath(slug: string) {
   return `${CAREERS_HOME}/${slug}`;
@@ -15,12 +12,12 @@ export type CareersPoint = {
   body: string;
 };
 
-/** Singleton page copy (careers_page, id = 1). */
+/** Page copy for /careers. */
 export type CareersPage = {
   eyebrow: string;
   headline: string;
   intro: string;
-  /** Hero film. Public S3 URL, or null to hide the player. */
+  /** Hero film URL, or null to hide the player. */
   video_url: string | null;
   /** Still frame shown before the film plays. */
   video_poster_url: string | null;
@@ -34,7 +31,7 @@ export type CareersPage = {
   inclusion_note: string;
 };
 
-/** One opening (careers_roles). */
+/** One opening. */
 export type CareersRole = {
   id: string;
   slug: string;
@@ -70,13 +67,11 @@ export type CareersRole = {
 };
 
 export type CareersBundle = {
-  /** false when the tables are missing (migration not run) or the DB is unreachable. */
-  ready: boolean;
   page: CareersPage;
   roles: CareersRole[];
 };
 
-/** Neutral defaults used before the admin saves anything. Generic, not company-document text. */
+/** Page copy. */
 export const DEFAULT_CAREERS_PAGE: CareersPage = {
   eyebrow: "Careers",
   headline: "Make films with us.",
@@ -92,58 +87,9 @@ export const DEFAULT_CAREERS_PAGE: CareersPage = {
   inclusion_note: "We welcome applicants of every background. We judge your work and reasoning, not your equipment, appearance or accent.",
 };
 
-export function emptyRole(): CareersRole {
-  return {
-    id: "",
-    slug: "",
-    title: "",
-    department: "",
-    focus: "",
-    location: "Bengaluru, India",
-    employment_type: "Full-time",
-    reports_to: "",
-    pay: "",
-    summary: "",
-    about: "",
-    responsibilities: [],
-    collaborators: [],
-    you_own: "",
-    you_flag: "",
-    looking_for: "",
-    ai_fit: "",
-    success_measures: "",
-    first_30_days: [],
-    how_to_apply: "",
-    apply_url: "",
-    is_open: true,
-    published: false,
-    sort_order: 0,
-  };
-}
-
 /** Where the Apply button points. */
 export function applyHref(role: Pick<CareersRole, "apply_url" | "title">, page: Pick<CareersPage, "apply_email">) {
   if (role.apply_url.trim()) return role.apply_url.trim();
   const subject = encodeURIComponent(`Application: ${role.title}`);
   return `mailto:${page.apply_email}?subject=${subject}`;
 }
-
-/*
- * Data layer contract: src/lib/careers/load.ts (server only, service-role client)
- *
- *   getCareers(): Promise<CareersBundle>                 // all rows, ordered by sort_order then title; never throws (falls back to defaults, ready:false)
- *   publishedCareers(b: CareersBundle): CareersBundle    // roles filtered to published
- *   saveCareersPage(input: Partial<CareersPage>): Promise<void>
- *   saveCareersRole(input: Partial<CareersRole>): Promise<CareersRole>   // insert when id empty, else update; slug from title, unique
- *   deleteCareersRole(id: string): Promise<void>
- *   reorderCareersRoles(ids: string[]): Promise<void>    // sort_order = index
- *
- * Admin API: /api/admin/careers (requireAdmin)
- *   GET  -> CareersBundle
- *   POST { op: "save-page", page } | { op: "save-role", role } | { op: "delete-role", id } | { op: "reorder-roles", ids }
- *        -> CareersBundle & { focusId?: string }   (errors: { error } with 4xx/5xx)
- *   Revalidates /careers and /careers/[slug].
- *
- * Upload: POST /api/admin/careers/upload/presign { filename, contentType, kind: "video" | "poster" }
- *   -> { uploadUrl, publicUrl, contentType }   then the client PUTs the file to uploadUrl (S3 folder careers/ and careers/posters/).
- */

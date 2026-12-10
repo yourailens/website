@@ -1,6 +1,5 @@
-// Built-in openings, taken from the YAIL Studios job descriptions.
-// These always show on /careers. An admin edit at /admin/careers saves a database row with the same
-// slug, and that row replaces the built-in version. To retire a role, remove it here.
+// Open roles on /careers, taken word for word from the YAIL Studios job descriptions.
+// To add, change or retire a role, edit this list. Set is_open: false to show "Applications closed".
 import type { CareersRole } from "@/data/careers";
 
 const form = (id: string) => `https://docs.google.com/forms/d/e/${id}/viewform`;
@@ -302,19 +301,12 @@ const SEEDS: Seed[] = [
   },
 ];
 
-/** Prefix for built-in role ids. They are not database ids, so saving one inserts a new row. */
-export const BUILT_IN_ID_PREFIX = "built-in:";
-
-export const BUILT_IN_ROLES: CareersRole[] = SEEDS.map((seed, index) => ({
+export const CAREERS_ROLES: CareersRole[] = SEEDS.map((seed, index) => ({
   location: "Bengaluru, India",
   employment_type: "Full-time",
   ...seed,
-  id: `${BUILT_IN_ID_PREFIX}${seed.slug}`,
+  id: seed.slug,
   is_open: true,
   published: true,
   sort_order: index,
 }));
-
-export function isBuiltInId(id: string) {
-  return id.startsWith(BUILT_IN_ID_PREFIX);
-}

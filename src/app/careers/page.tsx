@@ -6,9 +6,9 @@ import RoleBoard from "@/components/careers/RoleBoard";
 import { CAREERS_HOME } from "@/data/careers";
 import { getCareers, publishedCareers } from "@/lib/careers/load";
 
-export const dynamic = "force-dynamic";
+export const dynamic = "force-static";
 
-/** One DB read per request, shared by generateMetadata and the page. */
+/** Shared by generateMetadata and the page. */
 const loadCareers = cache(getCareers);
 
 const FALLBACK_DESCRIPTION = "Open roles at YourAILens Studios.";

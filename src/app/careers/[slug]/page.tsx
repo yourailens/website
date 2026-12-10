@@ -6,11 +6,15 @@ import Navbar from "@/components/Navbar";
 import { CAREERS_HOME, applyHref, rolePath, type CareersRole } from "@/data/careers";
 import { getCareers, publishedCareers } from "@/lib/careers/load";
 
-export const dynamic = "force-dynamic";
+export const dynamic = "force-static";
 
 type Params = { params: Promise<{ slug: string }> };
 
 const loadPublished = cache(async () => publishedCareers(await getCareers()));
+
+export async function generateStaticParams() {
+  return (await loadPublished()).roles.map((role) => ({ slug: role.slug }));
+}
 
 async function findRole(slug: string) {
   const bundle = await loadPublished();
